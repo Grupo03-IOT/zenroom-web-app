@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Select } from '../components/Select';
 import { useApp } from '../App'
 import { Card, Empty, StatusBadge } from '../components/Ui'
-import { tr, useLanguage } from '../../shared/i18n/i18n'
+import { localeTag, tr, useLanguage } from '../../shared/i18n/i18n'
+import { FileSpreadsheet, FileText } from 'lucide-react'
+import type { ReportTone } from '../../shared/reports/types'
 import type { Room, RoomStatus } from '../../contexts/monitoring/domain/models'
 import { monitoringApi } from '../../contexts/monitoring/infrastructure/monitoringApi'
 import { alertingApi } from '../../contexts/alerting/infrastructure/alertingApi'
@@ -144,6 +146,31 @@ export function Insights() {
     return () => { cancelled = true }
   }, [selectedSite?.id, selectedMonth, session.token])
 
+  const [exporting, setExporting] = useState<'pdf' | 'xlsx' | null>(null)
+  const statusText: Record<RoomStatus, [string, ReportTone]> = { optimal: ['Optimal', 'good'], moderate: ['Moderate', 'warn'], bad: ['Not recommended', 'bad'], 'no-data': ['No data', 'neutral'] }
+
+  async function handleReport(format: 'pdf' | 'xlsx') {
+    if (!room || (!trends.length && !analytics)) { notify('No analysis available to export.'); return }
+    setExporting(format)
+    try {
+      const [{ insightsReport }, { downloadReport }] = await Promise.all([import('../reports/insightsReport'), import('../../shared/reports/download')])
+      const measures: [string, Measure][] = analytics ? [['Noise vs occupied time', analytics.measures.noiseVsOccupancy], ['Indoor vs outdoor temperature', analytics.measures.indoorVsOutdoor], ['Temperature trend', analytics.measures.thermalDrift]] : []
+      const report = await insightsReport({
+        roomName: room.displayName, siteName: selectedSite?.name ?? '—', month: selectedMonth, trends,
+        noiseThreshold, temperatureThreshold,
+        indoorOutdoor: analytics?.measures.indoorVsOutdoor.value ?? null, noiseOccupancy: analytics?.measures.noiseVsOccupancy.value ?? null,
+        coveragePct: analytics?.dataQuality.coveragePct ?? null, minutes: analytics?.dataQuality.receivedMinutes ?? null,
+        reliable: analytics?.measures.noiseVsOccupancy.verdict === 'conclusive',
+        findings: (analytics?.findings ?? []).map(finding => findingSentence(finding.code, finding.value, finding.unit, language)),
+        evidence: measures.map(([label, measure]) => ({ label: tr(label), verdict: tr(verdictText(measure.verdict)), value: measure.verdict === 'conclusive' && measure.value != null ? [number(measure.value, language), tr(unitText(measure.unit)), tr(directionText(measure.direction))].filter(Boolean).join(' · ') : '—', samples: measure.confidence.sampleSize })),
+        comparison: comparisonRooms(rooms, statusFor).map(item => { const [label, tone] = statusText[statusFor(item)]; return { room: item.displayName, status: tr(label), tone, p90: ranking.find(entry => entry.roomId === item.id)?.noiseDistribution?.p90 ?? null } }),
+      })
+      await downloadReport(report, format, localeTag())
+    } catch (cause) {
+      notify(cause instanceof Error ? cause.message : 'Could not generate report')
+    } finally { setExporting(null) }
+  }
+
   function handleExport() {
     if (!trends.length && !analytics) { notify('No analysis available to export.'); return }
     exportCsv('sensework-insights.csv', [
@@ -168,7 +195,11 @@ export function Insights() {
     <div className="insights-toolbar">
       <label>{tr('Room')}<Select value={room.id} onChange={setRoomId} options={rooms.map(item => ({ value: item.id, label: item.displayName }))}/></label>
       <label>{tr('Period')}<input type="month" value={selectedMonth} onChange={event => setMonth(event.target.value)} /></label>
-      <button className="button outline insights-export" onClick={handleExport}><img src={downloadIcon} alt="" />{tr('Export CSV')}</button>
+      <div className="button-group insights-export">
+        <button className="button primary" disabled={exporting !== null} onClick={() => void handleReport('pdf')} data-testid="insights-download-pdf"><FileText />{tr(exporting === 'pdf' ? 'Generating…' : 'Download PDF')}</button>
+        <button className="button outline" disabled={exporting !== null} onClick={() => void handleReport('xlsx')} data-testid="insights-download-xlsx"><FileSpreadsheet />{tr(exporting === 'xlsx' ? 'Generating…' : 'Download Excel')}</button>
+        <button className="button outline" onClick={handleExport}><img src={downloadIcon} alt="" />{tr('Export CSV')}</button>
+      </div>
     </div>
 
     <div className="insights-layout">

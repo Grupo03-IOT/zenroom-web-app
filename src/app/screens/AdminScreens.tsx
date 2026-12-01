@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Select } from '../components/Select';
 import { DatePicker } from '../components/DatePicker';
 import { useJoinedSites } from '../hooks/useJoinedSites';
-import { Activity, Bell, Check, CircleCheck, Trash2, CloudOff, Copy, DoorOpen, Info, Plus, Radio, Settings2, Thermometer, TriangleAlert, Users, Volume2 } from 'lucide-react';
+import { Activity, Bell, Check, CircleCheck, Download, Trash2, CloudOff, Copy, DoorOpen, Info, Plus, Radio, Settings2, Thermometer, TriangleAlert, Users, Volume2 } from 'lucide-react';
 import { useApp } from '../App';
 import { tr, useLanguage, localeTag } from '../../shared/i18n/i18n';
 import { dateTime, decimal } from '../../shared/format/dates';
@@ -325,7 +325,9 @@ function ThresholdComparisonTable({ items }: { items: ThresholdComparison[] }) {
     </table></div></section>;
 }
 export function Reports() {
-    const { session, rooms, notify } = useApp();
+    const { session, rooms, notify, selectedSite } = useApp();
+    const [format, setFormat] = useState<'CSV' | 'XLSX' | 'PDF'>('PDF');
+    const [generating, setGenerating] = useState(false);
     const [tab, setTab] = useState<'discomfort' | 'historical'>('historical');
     const [roomId, setRoomId] = useState('all');
     const [from, setFrom] = useState(new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
@@ -334,10 +336,18 @@ export function Reports() {
     useEffect(() => { setComparison(null); }, [roomId, from, to]);
     async function generate() {
         const chosen = roomId === 'all' ? rooms : rooms.filter(room => room.id === roomId);
+        setGenerating(true);
         try {
             const typeIds = [...new Set(chosen.map(room => room.roomTypeId).filter((id): id is string => !!id))];
             const byType = new Map(await Promise.all(typeIds.map(async (id) => [id, await alertingApi.thresholds(session.token, id).catch(() => [] as Threshold[])] as const)));
             const series = await Promise.all(chosen.map(async (room) => ({ room, readings: await monitoringApi.readings(session.token, room.id, new Date(`${from}T00:00:00Z`).toISOString(), new Date(`${to}T23:59:59Z`).toISOString()) })));
+            if (format !== 'CSV') {
+                const [{ historicalReport }, { downloadReport }] = await Promise.all([import('../reports/historicalReport'), import('../../shared/reports/download')]);
+                const report = await historicalReport({ series, thresholds: byType, from, to, siteName: selectedSite?.name ?? '—', timezone: selectedSite?.timezone || 'UTC' });
+                await downloadReport(report, format === 'PDF' ? 'pdf' : 'xlsx', localeTag());
+                notify(format === 'PDF' ? 'PDF report downloaded.' : 'Excel report downloaded.');
+                return;
+            }
             const summary: ThresholdComparison[] = [];
             const rows = series.flatMap(({ room, readings }) => {
                 const limits = byType.get(room.roomTypeId ?? '') ?? [];
@@ -366,8 +376,9 @@ export function Reports() {
         catch (cause) {
             notify(cause instanceof Error ? cause.message : 'Could not generate report');
         }
+        finally { setGenerating(false); }
     }
-    return <><div className="toolbar"><div className="button-group"><button className={`button ${tab === 'discomfort' ? 'primary' : 'outline'}`} aria-pressed={tab === 'discomfort'} onClick={() => setTab('discomfort')} data-testid="reports-tab-discomfort">{tr("Discomfort reports")}</button><button className={`button ${tab === 'historical' ? 'primary' : 'outline'}`} aria-pressed={tab === 'historical'} onClick={() => setTab('historical')} data-testid="reports-tab-historical">{tr("Historical reports")}</button></div></div>{tab === 'discomfort' ? <DiscomfortReportsPanel /> : <Card className="report-form"><h2>{tr("Generate historical report")}</h2><div className="form-grid"><label>{tr("Room")}<Select value={roomId} onChange={setRoomId} options={[{ value: 'all', label: tr("All rooms") }, ...rooms.map(room => ({ value: room.id, label: room.displayName }))]}/></label><label>{tr("From")}<DatePicker value={from} onChange={setFrom} max={to || undefined}/></label><label>{tr("To")}<DatePicker value={to} onChange={setTo} min={from || undefined}/></label><label>{tr("Format")}<Select value="CSV" onChange={() => undefined} disabled options={[{ value: 'CSV', label: tr("CSV") }]}/></label></div><p className="muted">{tr("Historical data is exported from the Cloud API as CSV.")}</p><p className="muted">{tr("The CSV also compares each room against its warning thresholds: minutes and percentage of time above the threshold.")}</p><button className="button primary" disabled={from > to} onClick={generate}>{tr("Generate report")}</button>{comparison && <ThresholdComparisonTable items={comparison}/>}</Card>}</>;
+    return <><div className="toolbar"><div className="button-group"><button className={`button ${tab === 'discomfort' ? 'primary' : 'outline'}`} aria-pressed={tab === 'discomfort'} onClick={() => setTab('discomfort')} data-testid="reports-tab-discomfort">{tr("Discomfort reports")}</button><button className={`button ${tab === 'historical' ? 'primary' : 'outline'}`} aria-pressed={tab === 'historical'} onClick={() => setTab('historical')} data-testid="reports-tab-historical">{tr("Historical reports")}</button></div></div>{tab === 'discomfort' ? <DiscomfortReportsPanel /> : <Card className="report-form"><h2>{tr("Generate historical report")}</h2><div className="form-grid"><label>{tr("Room")}<Select value={roomId} onChange={setRoomId} options={[{ value: 'all', label: tr("All rooms") }, ...rooms.map(room => ({ value: room.id, label: room.displayName }))]}/></label><label>{tr("From")}<DatePicker value={from} onChange={setFrom} max={to || undefined}/></label><label>{tr("To")}<DatePicker value={to} onChange={setTo} min={from || undefined}/></label><label>{tr("Format")}<Select value={format} onChange={value => setFormat(value as 'CSV' | 'XLSX' | 'PDF')} testId="report-format" options={[{ value: 'PDF', label: tr('PDF with charts') }, { value: 'XLSX', label: tr('Excel with charts') }, { value: 'CSV', label: tr('CSV (data only)') }]}/></label></div><p className="muted">{tr(format === 'CSV' ? 'The CSV has every reading and compares each room against its warning thresholds.' : 'The report summarizes each room with charts of temperature, humidity and noise, and the time above each threshold.')}</p><button className="button primary" disabled={from > to || generating} onClick={generate} data-testid="generate-report"><Download />{tr(generating ? 'Generating…' : 'Download report')}</button>{comparison && <ThresholdComparisonTable items={comparison}/>}</Card>}</>;
 }
 export function Members() {
     const { session, notify } = useApp();
