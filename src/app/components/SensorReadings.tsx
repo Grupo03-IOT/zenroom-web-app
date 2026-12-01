@@ -12,7 +12,6 @@ export function SensorReadings({ sensors }: { sensors: SensorMetrics | null | un
         <dl className="sensor-values">
             <div><dt>{tr('PIR movement')}</dt><dd>{tr(sensors.movement ? 'Detected' : 'Not detected')}</dd></div>
             <div><dt>{tr('Distance')}</dt><dd>{sensors.distanceCm == null ? tr('No echo') : `${sensors.distanceCm.toFixed(2)} cm`}</dd></div>
-            <div><dt>{tr('Potentiometer')}</dt><dd>{sensors.potentiometer} <small>/ 4095 ADC</small></dd></div>
         </dl>
     </Card>;
 }

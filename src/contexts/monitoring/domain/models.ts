@@ -67,3 +67,25 @@ function thresholdStatus(room: Room, thresholds: readonly RoomThreshold[]): Room
   if (applicable.some(level => values[level.metric]! >= level.warnValue)) return 'moderate'
   return 'optimal'
 }
+
+/** Cómo está una medida respecto a su rango: dentro, cerca del límite o fuera. */
+export type MetricLevel = 'in-range' | 'near' | 'out'
+export type LevelMetric = 'laeq' | 'temp_c' | 'rh_pct'
+
+// Los mismos valores de fábrica que usa el ESP32 cuando la sala no tiene umbral,
+// para que la página y el semáforo del dispositivo coincidan.
+const deviceDefaults: Record<LevelMetric, [number, number]> = { laeq: [55, 60], temp_c: [26, 28], rh_pct: [60, 70] }
+// Límites inferiores fijos del dispositivo (frío y aire seco): [fuera, cerca].
+const lowerLimits: Partial<Record<LevelMetric, [number, number]>> = { temp_c: [18, 20], rh_pct: [25, 30] }
+
+export function metricLevel(metric: LevelMetric, value: number | null | undefined, thresholds: readonly RoomThreshold[]): MetricLevel | undefined {
+  if (value == null) return undefined
+  const configured = thresholds.find(item => item.metric === metric && item.enabled)
+  const [defaultWarn, defaultCritical] = deviceDefaults[metric]
+  const warn = configured?.warnValue ?? defaultWarn
+  const critical = configured ? configured.criticalValue ?? warn + (defaultCritical - defaultWarn) : defaultCritical
+  const lower = lowerLimits[metric]
+  if (value > critical || (lower && value < lower[0])) return 'out'
+  if (value > warn || (lower && value < lower[1])) return 'near'
+  return 'in-range'
+}
