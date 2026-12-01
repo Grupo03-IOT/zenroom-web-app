@@ -273,3 +273,16 @@ tr.selected-row{background:#eef6fb}
 .room-search-box button svg{width:16px;height:16px}
 .member-filter-row{align-items:flex-end;gap:12px}
 @media(max-width:500px){.room-search{max-width:none;flex-basis:100%}}
+/* Tarjetas de salas del miembro: cada medida con su estado respecto al rango. */
+.mini-level{border-radius:8px;padding:4px 6px;margin:-4px -6px}
+.mini-level-tag{display:block;width:max-content;margin-top:3px;border-radius:10px;padding:1px 7px;font-size:11px;font-style:normal;font-weight:600}
+.mini-in-range .mini-level-tag{color:#1e7a3a;background:#e3f4e8}
+.mini-near{background:#fffbf0}
+.mini-near .mini-level-tag{color:#976300;background:#fff1d6}
+.mini-out{background:#fff6f6}
+.mini-out .mini-level-tag{color:#b3261e;background:#fde3e3}
+.mini-near strong{color:#976300}
+.mini-out strong{color:#b3261e}
+/* Aviso cuando falla toda la aplicación: centrado en la página. */
+.screen-error-page{max-width:520px;margin:12vh auto;padding:0 16px}
+.mini-level-tag{margin-bottom:4px}

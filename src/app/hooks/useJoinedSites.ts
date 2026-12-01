@@ -11,7 +11,7 @@ export function useJoinedSites(token: string, enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
     let cancelled = false
-    void monitoringApi.joinedSites(token).then(ids => { if (!cancelled) setJoined(new Set(ids)) }).catch(() => { /* Sin la lista, el botón ofrece unirse. */ })
+    void monitoringApi.joinedSites(token).then(ids => { if (!cancelled) setJoined(new Set(Array.isArray(ids) ? ids : [])) }).catch(() => { /* Sin la lista, el botón ofrece unirse. */ })
     return () => { cancelled = true }
   }, [token, enabled])
   const toggle = useCallback(async (siteId: string) => {
