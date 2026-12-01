@@ -97,7 +97,7 @@ export function Shell({ children }: {
         <div className="topbar-title">{title ? <><h1>{tr(title[0])}</h1><p>{tr(title[1])}</p></> : null}</div>
         <div className="topbar-actions">
           <LanguageToggle />
-          <Select variant="pill" ariaLabel={tr('Refresh every')} value={String(refreshMs)} onChange={value => setRefreshMs(Number(value))} options={[10000, 30000, 60000, 300000].map(ms => ({ value: String(ms), label: `${tr('Refresh every')} ${ms < 60000 ? `${ms / 1000} s` : `${ms / 60000} min`}` }))}/>
+          <Select className="refresh-select" variant="pill" ariaLabel={tr('Refresh every')} value={String(refreshMs)} onChange={value => setRefreshMs(Number(value))} options={[10000, 30000, 60000, 300000].map(ms => ({ value: String(ms), label: `${tr('Refresh every')} ${ms < 60000 ? `${ms / 1000} s` : `${ms / 60000} min`}` }))}/>
           {sites.length > 0 && (isAdmin
             ? <Select variant="pill" ariaLabel={tr("Select site")} icon={<img src={locationIcon} alt=""/>} value={selectedSite?.id || ''} onChange={selectSite} options={sites.map(site => ({ value: site.id, label: site.name }))}/>
             : <CoworkingPicker token={session.token} sites={sites} rooms={allRooms} selectedSite={selectedSite} onSelect={selectSite}/>)}
