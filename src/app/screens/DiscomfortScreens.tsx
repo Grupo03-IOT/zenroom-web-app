@@ -30,7 +30,7 @@ function ReadingAtMoment({ reading, language }: { reading: DiscomfortReading | n
 
 // ── Miembro: enviar un reporte (US27) ─────────────────────────────────────
 export function MemberReport() {
-  const { session, rooms, selectedRoom, notify } = useApp()
+  const { session, rooms, selectedRoom, notify, loading } = useApp()
   const { language } = useLanguage()
   const preferred = selectedRoom && rooms.some(room => room.id === selectedRoom.id) ? selectedRoom.id : rooms[0]?.id ?? ''
   const [chosenRoom, setChosenRoom] = useState('')
@@ -66,7 +66,8 @@ export function MemberReport() {
     finally { setBusy(false) }
   }
 
-  if (!rooms.length) return <Empty title="No rooms available" detail="Rooms appear when their sensors send the first reading."/>
+  // Mientras llegan los locales y salas no se muestra el estado vacío: la barra de carga ya lo indica.
+  if (!rooms.length) return loading ? null : <Empty title="No rooms available" detail="This coworking has no rooms yet. Choose another site at the top."/>
   const reports = mine.data ?? []
 
   return <div className="content-with-aside wide">

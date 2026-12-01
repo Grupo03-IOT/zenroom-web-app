@@ -668,4 +668,5 @@ export const spanish: Record<string, string> = {
   'Could not delete the room': 'No se pudo eliminar la sala',
   'The room disappears from the site together with its devices. Its history of readings, alerts and reports is kept, and you can register the devices again in another room with the same code.': 'La sala desaparece del local junto con sus dispositivos. Se conserva su historial de lecturas, alertas y reportes, y puedes registrar los dispositivos otra vez en otra sala con el mismo código.',
   'If a device keeps sending data with this room code, the room will be created again automatically.': 'Si un dispositivo sigue enviando datos con el código de esta sala, la sala se volverá a crear automáticamente.',
+  'This coworking has no rooms yet. Choose another site at the top.': 'Este coworking aún no tiene salas. Elige otro local arriba.',
 }
