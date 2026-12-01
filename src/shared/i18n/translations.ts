@@ -749,4 +749,12 @@ export const spanish: Record<string, string> = {
   'This screen could not be shown': 'No se pudo mostrar esta pantalla',
   'The data may have arrived incomplete. Reload to try again.': 'Puede que los datos hayan llegado incompletos. Recarga para intentarlo de nuevo.',
   'Reload': 'Recargar',
+  'Join this room': 'Unirme a esta sala',
+  'Move to this room': 'Cambiarme a esta sala',
+  'You are in this room · Leave': 'Estás en esta sala · Salir',
+  'You joined this room. The coworking administrators can now see you as a member.': 'Te uniste a esta sala. Los administradores del coworking ya te ven como miembro.',
+  'You left this room and its coworking.': 'Saliste de esta sala y de su coworking.',
+  'Your room': 'Tu sala',
+  'Room unavailable': 'Sala no disponible',
+  'Members appear here when they press "Join this room" in one of your rooms. A member occupies one room at a time.': 'Los miembros aparecen aquí cuando pulsan "Unirme a esta sala" en una de tus salas. Cada miembro ocupa una sala a la vez.',
 }

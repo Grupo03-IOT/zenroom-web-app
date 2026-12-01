@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Select } from '../components/Select';
 import { DatePicker } from '../components/DatePicker';
-import { useJoinedSites } from '../hooks/useJoinedSites';
+import { useJoinedRoom } from '../hooks/useJoinedRoom';
 import { Activity, Bell, Check, CircleCheck, Download, Trash2, CloudOff, Copy, DoorOpen, Info, Plus, Radio, Settings2, Thermometer, TriangleAlert, Users, Volume2 } from 'lucide-react';
 import { useApp } from '../App';
 import { tr, useLanguage, localeTag } from '../../shared/i18n/i18n';
@@ -11,7 +11,7 @@ import { DiscomfortReportsPanel } from './DiscomfortScreens';
 import { BackButton, Card, Empty, Kpi, StatusBadge, Unavailable } from '../components/Ui';
 import { SensorReadings } from '../components/SensorReadings';
 import { defaultRoomType, hasRecentReading, metricLevel, noiseReading, occupancyPeople } from '../../contexts/monitoring/domain/models';
-import type { Device, Room, Reading } from '../../contexts/monitoring/domain/models';
+import type { Device, Room, RoomMembership, Reading } from '../../contexts/monitoring/domain/models';
 import { ApiError } from '../../shared/api/http';
 import { ensureDefaultRoomType, monitoringApi } from '../../contexts/monitoring/infrastructure/monitoringApi';
 import { alertingApi } from '../../contexts/alerting/infrastructure/alertingApi';
@@ -143,11 +143,15 @@ export function RoomDetail({ member }: {
     member: boolean;
 }) {
     const { selectedRoom: room, devices, session, statusFor, thresholdsFor, alertFor, navigate, notify } = useApp();
-    const { joined, toggle, busy: joining } = useJoinedSites(session.token, member);
-    const joinedHere = !!room && joined.has(room.siteId);
+    const { membership, join, leave, busy: joining } = useJoinedRoom(session.token, member);
+    const joinedHere = !!room && membership?.roomId === room.id;
+    // Un miembro ocupa una sala a la vez: unirse a otra lo cambia de sala (y de coworking si es de otro).
     async function toggleJoin() {
         if (!room) return;
-        try { notify(tr(await toggle(room.siteId) ? 'You joined this coworking. Its administrators can now see you as a member.' : 'You left this coworking.')); }
+        try {
+            if (joinedHere) { await leave(); notify(tr('You left this room and its coworking.')); }
+            else { await join(room.id); notify(tr('You joined this room. The coworking administrators can now see you as a member.')); }
+        }
         catch (cause) { notify(cause instanceof Error ? cause.message : tr('Could not update your membership')); }
     }
     const { language } = useLanguage();
@@ -193,7 +197,7 @@ export function RoomDetail({ member }: {
     const spread = Math.max(1, high - low);
     const yOf = (value: number) => 90 - ((value - low) / spread) * 65;
     const points = values.map((value, i) => `${(i / Math.max(1, values.length - 1)) * 100},${yOf(value)}`).join(' ');
-    return <><div className="detail-heading"><div><BackButton label="Rooms" onClick={() => navigate(member ? 'member-rooms' : 'rooms')}/><h2>{room.displayName}</h2><p>{tr("Rooms / Floor ")}{room.floor || '—'} / {room.displayName}{tr(" \u00B7 capacity ")}{room.capacity ?? '—'}</p></div>{member ? <div className="button-group"><button className={`button ${joinedHere ? 'outline' : 'primary'}`} disabled={joining} onClick={() => void toggleJoin()} data-testid="join-site">{joinedHere ? <><Check />{tr("Joined · Leave")}</> : <><Plus />{tr("Join this coworking")}</>}</button><button className="button primary" onClick={() => navigate('member-report')}>{tr("Report discomfort")}</button></div> : <div className="button-group"><button className="button outline" onClick={() => navigate('thresholds')}>{tr("Edit thresholds")}</button><button className="button primary" onClick={() => navigate('reports')}>{tr("Report")}</button></div>}</div>
+    return <><div className="detail-heading"><div><BackButton label="Rooms" onClick={() => navigate(member ? 'member-rooms' : 'rooms')}/><h2>{room.displayName}</h2><p>{tr("Rooms / Floor ")}{room.floor || '—'} / {room.displayName}{tr(" \u00B7 capacity ")}{room.capacity ?? '—'}</p></div>{member ? <div className="button-group"><button className={`button ${joinedHere ? 'outline' : 'primary'}`} disabled={joining} onClick={() => void toggleJoin()} data-testid="join-room">{joinedHere ? <><Check />{tr("You are in this room · Leave")}</> : <><Plus />{tr(membership ? "Move to this room" : "Join this room")}</>}</button><button className="button primary" onClick={() => navigate('member-report')}>{tr("Report discomfort")}</button></div> : <div className="button-group"><button className="button outline" onClick={() => navigate('thresholds')}>{tr("Edit thresholds")}</button><button className="button primary" onClick={() => navigate('reports')}>{tr("Report")}</button></div>}</div>
     <div className="status-line"><StatusBadge status={status}/><span>{tr("Last reading ")}{room.latest ? new Date(room.latest.ts).toLocaleString(localeTag()) : tr('unavailable')}</span>{alertFor(room) && <span>{tr('Active alert')}: {ruleLabel(alertFor(room)!.rule)}</span>}</div>
     {room.latest && !hasRecentReading(room) && <Unavailable message="These are historical readings. The room has not reported in the last five minutes."/>}
     <div className="kpi-grid detail-kpis"><Kpi icon=<Volume2 /> label={noise.label} value={fmt(noise.value)} suffix={noise.unit} level={levelOf('laeq', noise.value)}/><Kpi icon=<Thermometer /> label="Temperature" value={fmt(room.latest?.tempC)} suffix="°C" level={levelOf('temp_c', room.latest?.tempC)}/><Kpi icon=<Activity /> label="Humidity" value={fmt(room.latest?.rhPct)} suffix="%" level={levelOf('rh_pct', room.latest?.rhPct)}/><Kpi icon=<Users /> label="Occupancy" value={occupancyPeople(room) ?? '\u2014'} suffix={occupancyPeople(room) == null ? 'Occupancy not available' : occupancyPeople(room) === 1 ? 'person' : 'people'}/></div>
@@ -383,9 +387,10 @@ export function Reports() {
     return <><div className="toolbar"><div className="button-group"><button className={`button ${tab === 'discomfort' ? 'primary' : 'outline'}`} aria-pressed={tab === 'discomfort'} onClick={() => setTab('discomfort')} data-testid="reports-tab-discomfort">{tr("Discomfort reports")}</button><button className={`button ${tab === 'historical' ? 'primary' : 'outline'}`} aria-pressed={tab === 'historical'} onClick={() => setTab('historical')} data-testid="reports-tab-historical">{tr("Historical reports")}</button></div></div>{tab === 'discomfort' ? <DiscomfortReportsPanel /> : <Card className="report-form"><h2>{tr("Generate historical report")}</h2><div className="form-grid"><label>{tr("Room")}<Select value={roomId} onChange={setRoomId} options={[{ value: 'all', label: tr("All rooms") }, ...rooms.map(room => ({ value: room.id, label: room.displayName }))]}/></label><label>{tr("From")}<DatePicker value={from} onChange={setFrom} max={to || undefined}/></label><label>{tr("To")}<DatePicker value={to} onChange={setTo} min={from || undefined}/></label><label>{tr("Format")}<Select value={format} onChange={value => setFormat(value as 'CSV' | 'XLSX' | 'PDF')} testId="report-format" options={[{ value: 'PDF', label: tr('PDF with charts') }, { value: 'XLSX', label: tr('Excel with charts') }, { value: 'CSV', label: tr('CSV (data only)') }]}/></label></div><p className="muted">{tr(format === 'CSV' ? 'The CSV has every reading and compares each room against its warning thresholds.' : 'The report summarizes each room with charts of temperature, humidity and noise, and the time above each threshold.')}</p><button className="button primary" disabled={from > to || generating} onClick={generate} data-testid="generate-report"><Download />{tr(generating ? 'Generating…' : 'Download report')}</button>{comparison && <ThresholdComparisonTable items={comparison}/>}</Card>}</>;
 }
 export function Members() {
-    const { session, notify } = useApp();
+    const { session, notify, allRooms, sites } = useApp();
     const [search, setSearch] = useState('');
     const [members, setMembers] = useState<UserResource[]>([]);
+    const [roomOf, setRoomOf] = useState<ReadonlyMap<string, RoomMembership>>(new Map());
     const [tick, setTick] = useState(0);
     async function toggle(member: UserResource) { try {
         await setUserActive(session.token, member.id, !member.active);
@@ -401,11 +406,21 @@ export function Members() {
         void listUsers(session.token).then(users => {
             if (!cancelled) setMembers(users);
         }).catch(cause => { if (!cancelled) notify(cause instanceof Error ? cause.message : 'Could not load members'); });
+        void monitoringApi.roomMembers(session.token).then(items => {
+            if (!cancelled && Array.isArray(items)) setRoomOf(new Map(items.map(item => [item.userId, item])));
+        }).catch(() => { /* Sin el dato, la columna Sala queda vacía. */ });
         return () => { cancelled = true; };
     }, [session.token, tick]);
+    const roomLabel = (userId: string) => {
+        const membership = roomOf.get(userId);
+        if (!membership) return '—';
+        const room = allRooms.find(item => item.id === membership.roomId);
+        const site = sites.length > 1 ? sites.find(item => item.id === membership.siteId)?.name : undefined;
+        return [room?.displayName ?? tr('Room unavailable'), site].filter(Boolean).join(' · ');
+    };
     const filtered = members.filter(member => (member.displayName + ' ' + member.email).toLowerCase().includes(search.toLowerCase()));
     return <><div className="toolbar"><label className="search-field">{tr('Search')}<input placeholder={tr('Name or email')} value={search} onChange={event => setSearch(event.target.value)}/></label></div>
-    <Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr('Name')}</th><th>{tr('Email')}</th><th>{tr('Role')}</th><th>{tr('Status')}</th><th>{tr('Action')}</th></tr></thead><tbody>{filtered.map(member => <tr key={member.id}><td>{member.displayName}</td><td>{member.email}</td><td>{tr(member.roles.includes('PLATFORM_ADMIN') ? 'Platform administrator' : member.roles.includes('ADMIN') ? 'Coworking administrator' : 'Member')}</td><td><span className={'status ' + (member.active ? 'status-optimal' : 'status-no-data')}><i />{tr(member.active ? 'Active' : 'Deactivated')}</span></td><td>{member.roles.includes('ADMIN') ? '—' : <button className="text-link" onClick={() => toggle(member)}>{tr(member.active ? 'Deactivate' : 'Reactivate')}</button>}</td></tr>)}</tbody></table></div>{!filtered.length && <p className="table-empty">{tr(search ? 'No members match your search.' : 'No members yet.')}</p>}</Card>{!session.platform && <p className="muted bottom-note members-note">{tr('Members appear here when they press "Join this coworking" in one of your rooms.')}</p>}</>;
+    <Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr('Name')}</th><th>{tr('Email')}</th><th>{tr('Role')}</th><th>{tr('Room')}</th><th>{tr('Status')}</th><th>{tr('Action')}</th></tr></thead><tbody>{filtered.map(member => <tr key={member.id}><td>{member.displayName}</td><td>{member.email}</td><td>{tr(member.roles.includes('PLATFORM_ADMIN') ? 'Platform administrator' : member.roles.includes('ADMIN') ? 'Coworking administrator' : 'Member')}</td><td data-testid="member-room">{member.roles.includes('ADMIN') ? '—' : roomLabel(member.id)}</td><td><span className={'status ' + (member.active ? 'status-optimal' : 'status-no-data')}><i />{tr(member.active ? 'Active' : 'Deactivated')}</span></td><td>{member.roles.includes('ADMIN') ? '—' : <button className="text-link" onClick={() => toggle(member)}>{tr(member.active ? 'Deactivate' : 'Reactivate')}</button>}</td></tr>)}</tbody></table></div>{!filtered.length && <p className="table-empty">{tr(search ? 'No members match your search.' : 'No members yet.')}</p>}</Card>{!session.platform && <p className="muted bottom-note members-note">{tr('Members appear here when they press "Join this room" in one of your rooms. A member occupies one room at a time.')}</p>}</>;
 }
 // Las claves solo aparecen al crearlas; la lista nunca solicita ni conserva claves antiguas.
 export function EdgeCredentials() {
