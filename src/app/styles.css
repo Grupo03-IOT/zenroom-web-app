@@ -220,6 +220,30 @@ tr.selected-row{background:#eef6fb}
 .date-day.is-today::after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:#2e86c1}
 .date-day.is-selected.is-today::after{background:#fff}
 @media(prefers-reduced-motion:reduce){.date-pop{animation:none}}
+/* Perfil: cabecera con avatar y datos en filas con ícono; enlaces de la cuenta como lista. */
+.profile-card{padding:0;overflow:hidden}
+.profile-card .profile-head{gap:16px;padding:22px 22px 18px;background:linear-gradient(135deg,#e6f3fb 0%,#f4f9fc 100%);border-bottom:1px solid #e1e7eb}
+.profile-card .profile-avatar{width:60px;height:60px;font-size:21px;letter-spacing:.5px;background:#2e86c1;color:#fff;box-shadow:0 0 0 4px #fff;flex:0 0 auto}
+.profile-identity{min-width:0}
+.profile-identity h2{font-size:20px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-identity p{color:#5c7080;font-size:14px;margin:4px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-facts{list-style:none;margin:0;padding:8px 22px 12px;display:flex;flex-direction:column}
+.profile-facts li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eef2f5}
+.profile-facts li:last-child{border-bottom:0}
+.profile-facts li>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.profile-facts small{color:#5c7080;font-size:12px}
+.profile-facts strong{font-size:14px;color:#0f2a3d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-fact-icon{width:34px;height:34px;border-radius:50%;background:#f1f8fc;color:#2e86c1;display:grid;place-items:center;flex:0 0 auto}
+.profile-fact-icon svg{width:17px;height:17px}
+.profile-links-card{align-self:start}
+.profile-links{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.profile-link-row{display:flex;align-items:center;gap:12px;width:100%;border:1px solid #e1e7eb;background:#fff;border-radius:10px;padding:10px 12px;color:#0f2a3d;font-size:14px;font-weight:500;text-align:left;transition:border-color .15s ease,background-color .15s ease}
+.profile-link-row>span:nth-child(2){flex:1}
+.profile-link-row:hover,.profile-link-row:focus-visible{border-color:#b6d9ee;background:#f8fbfd;outline:none}
+.profile-link-arrow{width:18px;height:18px;color:#8a9aa8}
+.profile-signout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;margin-top:0;border:1px solid #f3c4c2;background:#fff;color:#b3261e;border-radius:22px;font-size:14px;font-weight:600;transition:background-color .15s ease}
+.profile-signout:hover,.profile-signout:focus-visible{background:#fde3e3;outline:none}
+.profile-signout svg{width:17px;height:17px}
 /* Tarjetas del detalle de sala: color según la medida esté en su rango, cerca del límite o fuera. */
 .kpi-level{border-left-width:4px}
 .kpi-in-range{border-left-color:#1e7a3a}
