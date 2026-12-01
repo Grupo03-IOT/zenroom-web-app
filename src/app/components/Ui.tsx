@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { RoomStatus } from '../../contexts/monitoring/domain/models';
-import { ArrowLeft } from 'lucide-react';
+import type { MetricLevel, RoomStatus } from '../../contexts/monitoring/domain/models';
+import { ArrowLeft, CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
 import { tr } from '../../shared/i18n/i18n';
 import okShape from '../../shared/assets/status-shape-ok.svg';
 import warnShape from '../../shared/assets/status-shape-warn.svg';
@@ -17,14 +17,19 @@ export function StatusBadge({ status }: {
     const label = { optimal: 'Optimal', moderate: 'Moderate', bad: 'Not recommended', 'no-data': 'No data' }[status];
     return <span className={`status status-${status}`}>{status === 'bad' ? <i /> : <img src={status === 'optimal' ? okShape : status === 'moderate' ? warnShape : offShape} alt=""/>}{tr(label)}</span>;
 }
-export function Kpi({ icon, label, value, suffix, status }: {
+const levelLabels: Record<MetricLevel, string> = { 'in-range': 'In range', near: 'Near the limit', out: 'Out of range' };
+const levelIcons: Record<MetricLevel, ReactNode> = { 'in-range': <CircleCheck />, near: <TriangleAlert />, out: <CircleAlert /> };
+
+export function Kpi({ icon, label, value, suffix, status, level }: {
     icon: ReactNode;
     label: string;
     value: string | number;
     suffix: string;
     status?: RoomStatus;
+    /** Si la medida está en su rango, cerca del límite o fuera: colorea la tarjeta. */
+    level?: MetricLevel;
 }) {
-    return <Card className="kpi"><div className="kpi-label">{icon}<span>{tr(label)}</span></div><div className="kpi-value"><strong>{value}</strong><span>{tr(suffix)}</span></div>{status && <StatusBadge status={status}/>}</Card>;
+    return <Card className={`kpi ${level ? `kpi-level kpi-${level}` : ''}`}><div className="kpi-label">{icon}<span>{tr(label)}</span></div><div className="kpi-value"><strong>{value}</strong><span>{tr(suffix)}</span></div>{status && <StatusBadge status={status}/>}{level && <span className="kpi-level-badge" data-testid={`level-${label}`}>{levelIcons[level]}{tr(levelLabels[level])}</span>}</Card>;
 }
 export function Empty({ title, detail, action, 'data-testid': testId }: {
     title: string;

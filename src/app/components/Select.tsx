@@ -15,12 +15,13 @@ interface SelectProps {
     variant?: 'field' | 'pill';
     icon?: ReactNode;
     testId?: string;
+    className?: string;
 }
 
 // Desplegable propio: la lista nativa del navegador no sigue el estilo de la página.
 // Teclado: Enter/Espacio/flechas abren y recorren, Enter elige, Escape o Tab cierran.
 // preventDefault en el clic: dentro de un <label>, el navegador repetiría el clic y lo cerraría.
-export function Select({ value, onChange, options, placeholder, disabled, ariaLabel, variant = 'field', icon, testId }: SelectProps) {
+export function Select({ value, onChange, options, placeholder, disabled, ariaLabel, variant = 'field', icon, testId, className }: SelectProps) {
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(-1);
     const root = useRef<HTMLDivElement>(null);
@@ -62,7 +63,7 @@ export function Select({ value, onChange, options, placeholder, disabled, ariaLa
         else if (event.key === 'Tab') setOpen(false);
     }
 
-    return <div ref={root} className={`select select-${variant} ${open ? 'is-open' : ''} ${disabled ? 'is-disabled' : ''}`}>
+    return <div ref={root} className={`select select-${variant} ${className ?? ''} ${open ? 'is-open' : ''} ${disabled ? 'is-disabled' : ''}`}>
         <button type="button" className="select-trigger" aria-haspopup="listbox" aria-expanded={open} aria-controls={`${id}-list`}
             aria-label={ariaLabel} aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
             disabled={disabled} data-testid={testId} onClick={event => { event.preventDefault(); if (open) setOpen(false); else show(); }} onKeyDown={onKeyDown}>
