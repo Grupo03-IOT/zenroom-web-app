@@ -4,6 +4,8 @@ export function normalizeSite(site: Partial<Record<keyof Site, string | null>> &
   const code = site.code?.trim() || ''
   return { id: site.id, code, name: site.name?.trim() || code || site.id, address: site.address?.trim() || '', timezone: site.timezone?.trim() || 'UTC' }
 }
+/** La sala que ocupa un miembro: una a la vez, y con ella pertenece a su coworking. */
+export interface RoomMembership { userId: string; roomId: string; siteId: string; joinedAt: string }
 export interface RoomType { id: string; siteId: string; code: string; displayName: string; description: string }
 // Todas las salas son de coworking: usan un único tipo interno ("Meeting room") que define sus umbrales.
 // La web no muestra el tipo; lo asigna sola a cada sala nueva o sin clasificar.
@@ -51,25 +53,19 @@ export function occupancyPeople(room: Room): number | null {
   return room.latest.occupiedPct > 50 ? (room.capacity ?? 1) : 0
 }
 type RoomThreshold = { metric: string; warnValue: number; criticalValue: number | null; enabled: boolean }
-// Una alerta abierta fija un piso: critical -> bad; info/warning -> moderate.
-export type AlertFloor = { severity: string } | null | undefined
-const rank: Record<RoomStatus, number> = { 'no-data': 0, optimal: 1, moderate: 2, bad: 3 }
-function withAlertFloor(status: RoomStatus, alert: AlertFloor): RoomStatus {
-  if (!alert) return status
-  const floor: RoomStatus = alert.severity === 'critical' ? 'bad' : 'moderate'
-  return rank[floor] > rank[status] ? floor : status
-}
-// El estado depende de los umbrales configurados en Cloud para el tipo de sala y de la alerta abierta de la sala.
-export function roomStatus(room: Room, thresholds: readonly RoomThreshold[], openAlert?: AlertFloor): RoomStatus {
-  return withAlertFloor(thresholdStatus(room, thresholds), openAlert)
-}
-function thresholdStatus(room: Room, thresholds: readonly RoomThreshold[]): RoomStatus {
+/**
+ * Estado de la sala, igual que el semáforo del ESP32: verde si ruido, temperatura y humedad
+ * están en su rango, amarillo si alguna está cerca del límite y rojo si alguna está fuera.
+ * Usa los umbrales del Cloud (o los de fábrica del dispositivo si la sala no tiene).
+ */
+export function roomStatus(room: Room, thresholds: readonly RoomThreshold[]): RoomStatus {
   if (!room.latest || !hasRecentReading(room)) return 'no-data'
-  const values: Record<string, number | null> = { laeq: room.latest.laeq, ppd: room.latest.ppd, temp_c: room.latest.tempC, occupied_pct: room.latest.occupiedPct }
-  const applicable = thresholds.filter(level => level.enabled && values[level.metric] != null)
-  if (!applicable.length) return 'no-data'
-  if (applicable.some(level => level.criticalValue != null && values[level.metric]! >= level.criticalValue)) return 'bad'
-  if (applicable.some(level => values[level.metric]! >= level.warnValue)) return 'moderate'
+  const levels = ([['laeq', noiseReading(room.latest).value], ['temp_c', room.latest.tempC], ['rh_pct', room.latest.rhPct]] as const)
+    .map(([metric, value]) => metricLevel(metric, value, thresholds))
+    .filter((level): level is MetricLevel => level != null)
+  if (!levels.length) return 'no-data'
+  if (levels.includes('out')) return 'bad'
+  if (levels.includes('near')) return 'moderate'
   return 'optimal'
 }
 

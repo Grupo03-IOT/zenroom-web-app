@@ -155,7 +155,7 @@ export default function App() {
     const alertFor = (room: Room) => [...(openAlerts || []), ...allAckAlerts].filter(alert => alert.roomId === room.id && alert.status !== 'CLOSED')
         .sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical'))[0];
     const thresholdsFor = (room: Room) => thresholdsByType[room.roomTypeId || ''] || [];
-    const statusFor = (room: Room) => roomStatus(room, thresholdsByType[room.roomTypeId || ''] || [], alertFor(room));
+    const statusFor = (room: Room) => roomStatus(room, thresholdsByType[room.roomTypeId || ''] || []);
     const openRoom = (room: Room) => navigate(session?.role === 'MEMBER' ? 'member-detail' : 'room-detail', room.id);
     const signOut = useCallback(() => {
         sessionStorage.removeItem('sensework-session');
