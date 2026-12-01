@@ -1,5 +1,5 @@
 import { patch, post, request } from '../../../shared/api/http'
-import type { Device, Gateway, Reading, Room, RoomType, Site } from '../domain/models'
+import type { Device, Gateway, Reading, Room, RoomMembership, RoomType, Site } from '../domain/models'
 import { defaultRoomType, defaultRoomTypeData, normalizeSite } from '../domain/models'
 
 export const monitoringApi = {
@@ -22,6 +22,11 @@ export const monitoringApi = {
   joinedSites: (token: string) => request<string[]>('/api/v1/sites/joined', {}, token),
   joinSite: (token: string, siteId: string) => request<void>(`/api/v1/sites/${siteId}/membership`, { method: 'POST' }, token),
   leaveSite: (token: string, siteId: string) => request<void>(`/api/v1/sites/${siteId}/membership`, { method: 'DELETE' }, token),
+  // Un miembro ocupa una sala a la vez; con ella aparece en la lista de miembros de su coworking.
+  joinedRoom: (token: string) => request<RoomMembership | undefined>('/api/v1/rooms/joined', {}, token),
+  joinRoom: (token: string, roomId: string) => request<RoomMembership | undefined>(`/api/v1/rooms/${roomId}/membership`, { method: 'POST' }, token),
+  leaveRoom: (token: string) => request<void>('/api/v1/rooms/membership', { method: 'DELETE' }, token),
+  roomMembers: (token: string) => request<RoomMembership[]>('/api/v1/rooms/members', {}, token),
   readings: (token: string, roomId: string, from: string, to: string) => request<Reading[]>(`/api/v1/rooms/${roomId}/readings?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {}, token),
 }
 
