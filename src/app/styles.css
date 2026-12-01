@@ -286,3 +286,4 @@ tr.selected-row{background:#eef6fb}
 /* Aviso cuando falla toda la aplicación: centrado en la página. */
 .screen-error-page{max-width:520px;margin:12vh auto;padding:0 16px}
 .mini-level-tag{margin-bottom:4px}
+.screen-error-detail{display:block;margin:-4px auto 14px;max-width:420px;color:#8a9aa8;font-family:ui-monospace,Consolas,monospace;font-size:11px;word-break:break-word}
