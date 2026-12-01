@@ -144,3 +144,51 @@ tr.selected-row{background:#eef6fb}
 .button.danger:hover{background:#fde3e3}
 .button.danger-solid{background:#b3261e;color:#fff}
 .button.danger-solid:hover{background:#991f19}
+/* Buscador de coworkings (miembros): botón en la barra superior y panel con búsqueda. */
+.coworking-picker{position:relative}
+.coworking-trigger{display:inline-flex;align-items:center;gap:8px;max-width:240px;border:1px solid #d9e1e8;background:#fff;color:#0f2a3d;border-radius:22px;padding:8px 12px 8px 14px;font-size:13px;font-weight:600;transition:border-color .15s ease,box-shadow .15s ease}
+.coworking-trigger span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coworking-trigger:hover{border-color:#b6d9ee}
+.coworking-trigger:focus-visible,.coworking-picker.is-open .coworking-trigger{border-color:#2e86c1;box-shadow:0 0 0 2px #2e86c122;outline:none}
+.coworking-trigger-icon{width:17px;height:17px;color:#2e86c1;flex:0 0 auto}
+.coworking-trigger-chevron{width:16px;height:16px;color:#5c7080;flex:0 0 auto;transition:transform .2s ease}
+.coworking-picker.is-open .coworking-trigger-chevron{transform:rotate(180deg)}
+.coworking-backdrop{display:none}
+.coworking-panel{position:absolute;z-index:60;right:0;top:calc(100% + 8px);width:min(400px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 120px));display:flex;flex-direction:column;background:#fff;border:1px solid #d9e1e8;border-radius:14px;box-shadow:0 16px 40px #0f2a3d2e;animation:select-in .14s ease-out;overflow:hidden}
+.coworking-head{display:flex;align-items:center;gap:12px;padding:18px 14px 12px 18px}
+.coworking-head h2{font-size:17px;margin:0}
+.coworking-head p{margin:2px 0 0;color:#5c7080;font-size:12px}
+.coworking-head>div{flex:1;min-width:0}
+.coworking-head-icon{width:40px;height:40px;border-radius:50%;background:#e6f3fb;color:#2e86c1;display:grid;place-items:center;flex:0 0 auto}
+.coworking-head-icon svg{width:20px;height:20px}
+.coworking-close{border:0;background:transparent;color:#5c7080;padding:6px;border-radius:50%;display:grid;place-items:center}
+.coworking-close:hover{background:#f1f8fc}
+.coworking-close svg{width:20px;height:20px}
+.coworking-search{display:flex;align-items:center;gap:8px;margin:0 18px 10px;border:1px solid #d9e1e8;border-radius:8px;padding:0 6px 0 12px;background:#fff}
+.coworking-search:focus-within{border-color:#2e86c1;box-shadow:0 0 0 2px #2e86c122}
+.coworking-search svg{width:18px;height:18px;color:#5c7080;flex:0 0 auto}
+.coworking-search input{flex:1;min-width:0;border:0;outline:none;padding:11px 0;color:#0f2a3d;background:transparent}
+.coworking-search input::-webkit-search-cancel-button{display:none}
+.coworking-search button{border:0;background:none;color:#5c7080;padding:6px;border-radius:50%;display:grid;place-items:center}
+.coworking-search button svg{width:16px;height:16px}
+.coworking-results{overflow:auto;padding:0 12px 14px}
+.coworking-results h3{font-size:12px;font-weight:700;color:#5c7080;margin:10px 6px 8px}
+.coworking-results ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.coworking-option{width:100%;display:flex;align-items:center;gap:12px;border:1px solid #e1e7eb;background:#fff;border-radius:10px;padding:10px 12px;text-align:left;color:#0f2a3d;transition:border-color .15s ease,background-color .15s ease}
+.coworking-option:hover,.coworking-option:focus-visible{border-color:#b6d9ee;background:#f8fbfd;outline:none}
+.coworking-option.is-selected{border-color:#2e86c1;background:#e6f3fb}
+.coworking-badge{width:36px;height:36px;border-radius:50%;background:#f4f7fa;color:#5c7080;display:grid;place-items:center;flex:0 0 auto}
+.coworking-badge svg{width:18px;height:18px}
+.coworking-badge.is-joined,.coworking-option.is-selected .coworking-badge{color:#2e86c1;background:#fff}
+.coworking-badge.is-joined svg{fill:#2e86c1}
+.coworking-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.coworking-text strong,.coworking-text small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coworking-text strong{font-size:14px}
+.coworking-text small{font-size:12px;color:#5c7080}
+.coworking-check{width:20px;height:20px;color:#2e86c1;flex:0 0 auto}
+.coworking-arrow{width:18px;height:18px;color:#8a9aa8;flex:0 0 auto}
+.coworking-empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:#5c7080;font-size:14px;padding:28px 12px;margin:0}
+.coworking-empty svg{width:32px;height:32px}
+@media(max-width:760px){.coworking-trigger{max-width:150px;padding:7px 10px;font-size:12px}.coworking-backdrop{display:block;position:fixed;inset:0;z-index:59;border:0;background:#0f2a3d66}.coworking-panel{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;max-height:85vh;border-radius:20px 20px 0 0;animation:coworking-up .2s ease-out}}
+@keyframes coworking-up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.coworking-panel{animation:none}.coworking-trigger-chevron{transition:none}}

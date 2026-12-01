@@ -35,6 +35,8 @@ interface AppState {
     refreshMs: number;
     setRefreshMs: (ms: number) => void;
     rooms: Room[];
+    /** Salas de todos los locales (el buscador de coworkings cuenta las de cada uno). */
+    allRooms: Room[];
     devices: Device[];
     gateways: Gateway[];
     statusFor: (room: Room) => RoomStatus;
@@ -83,6 +85,8 @@ export default function App() {
     const [selectedRoomId, setSelectedRoomId] = useState<string | undefined>(() => readRoute().roomId);
     const [sites, setSites] = useState<Site[]>([]);
     const [selectedSiteId, setSelectedSiteId] = useState<string>('');
+    const selectedSiteIdRef = useRef(selectedSiteId);
+    selectedSiteIdRef.current = selectedSiteId;
     const [allRooms, setRooms] = useState<Room[]>([]);
     const [allDevices, setDevices] = useState<Device[]>([]);
     const [allGateways, setGateways] = useState<Gateway[]>([]);
@@ -202,7 +206,11 @@ export default function App() {
             const [nextSites, nextRooms, nextDevices, nextGateways] = results;
             if (nextSites.status === 'fulfilled') {
                 setSites(nextSites.value);
-                setSelectedSiteId(id => nextSites.value.some(site => site.id === id) ? id : nextSites.value[0]?.id || '');
+                // Sin una elección previa, el miembro empieza en un coworking al que se unió.
+                const joined = session.role === 'ADMIN' || selectedSiteIdRef.current
+                    ? [] : await monitoringApi.joinedSites(session.token).catch(() => [] as string[]);
+                const preferred = nextSites.value.find(site => joined.includes(site.id)) ?? nextSites.value[0];
+                setSelectedSiteId(id => nextSites.value.some(site => site.id === id) ? id : preferred?.id || '');
             }
             if (nextRooms.status === 'fulfilled') {
                 setRooms(nextRooms.value);
@@ -331,9 +339,9 @@ export default function App() {
     };
     const context = useMemo<AppState | null>(() => session ? ({
         session, page, navigate, selectedRoom, openRoom, sites, selectedSite, selectSite: setSelectedSiteId, refreshMs, setRefreshMs,
-        rooms, devices, gateways, statusFor, alertFor, roomTypes, loading, error, notice, notify, refresh,
+        rooms, allRooms, devices, gateways, statusFor, alertFor, roomTypes, loading, error, notice, notify, refresh,
         setRooms, setRoomTypes, setSites, signOut, renameSession, openAlerts, refreshAlerts,
-    }) : null, [session, page, selectedRoomId, selectedRoom, sites, selectedSite, rooms, devices, gateways, thresholdsByType, roomTypes, loading, error, notice, refresh, refreshMs, setRefreshMs, allOpenAlerts, refreshAlerts]);
+    }) : null, [session, page, selectedRoomId, selectedRoom, sites, selectedSite, rooms, allRooms, devices, gateways, thresholdsByType, roomTypes, loading, error, notice, refresh, refreshMs, setRefreshMs, allOpenAlerts, refreshAlerts]);
     if (!session && publicPage)
         return <PublicLegalPage kind={publicPage} onOpen={openPublicPage} onBack={() => navigateAuth('login')}/>;
     if (!session)
