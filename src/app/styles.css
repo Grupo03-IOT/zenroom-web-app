@@ -89,5 +89,16 @@
 /* Salas: fila elegida para editar */
 tr.selected-row{background:#eef6fb}
 /* Ayuda: preguntas frecuentes */
-.faq-card{max-width:900px}.faq-list{display:flex;flex-direction:column}.faq-item{border-top:1px solid #e1e7eb;padding:14px 0}.faq-item:first-child{border-top:0;padding-top:4px}.faq-item summary{cursor:pointer;font-weight:600;font-size:15px;color:#0f2a3d;list-style-position:outside}.faq-item summary::marker{color:#2e86c1}.faq-item p{margin:10px 0 0;color:#5c7080;font-size:14px;line-height:1.55}.faq-foot{margin:18px 0 0}
+.faq-card{max-width:900px;padding:24px 28px}.faq-list{display:flex;flex-direction:column}
+.faq-item{border-top:1px solid #e1e7eb}.faq-item:first-child{border-top:0}
+.faq-heading{margin:0;font-size:inherit}
+.faq-question{width:100%;border:0;background:transparent;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 12px;border-radius:8px;text-align:left;font-weight:600;font-size:15px;color:#0f2a3d;transition:background-color .2s ease}
+.faq-question:hover{background:#f5f9fc}.faq-question:focus-visible{outline:2px solid #2e86c1;outline-offset:2px}
+.faq-question svg{width:20px;height:20px;flex:0 0 auto;color:#2e86c1;transition:transform .3s ease}
+.faq-item.open .faq-question svg{transform:rotate(180deg)}
+.faq-answer{overflow:hidden;opacity:0;transition:height .3s ease,opacity .3s ease}
+.faq-item.open .faq-answer{opacity:1}
+.faq-answer p{margin:0;padding:0 12px 16px;color:#5c7080;font-size:14px;line-height:1.6}
+.faq-foot{margin:18px 12px 0}
+@media(prefers-reduced-motion:reduce){.faq-answer,.faq-question svg,.faq-question{transition:none}}
 .side-footer button.active{color:#fff;font-weight:600}
