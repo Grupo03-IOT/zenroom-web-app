@@ -138,3 +138,9 @@ tr.selected-row{background:#eef6fb}
 .joined-badge{display:inline-flex;align-items:center;gap:4px;color:#1e7a3a;background:#e3f4e8;border-radius:15px;padding:2px 8px;font-size:11px;font-weight:600;width:max-content}
 .joined-badge svg{width:12px;height:12px}
 .members-note{margin-top:12px}
+/* Acciones destructivas (eliminar sala) */
+.danger-zone{border-top:1px solid #e1e7eb;margin-top:20px;padding-top:16px}
+.button.danger{color:#b3261e;border-color:#f3c4c1;background:#fff}
+.button.danger:hover{background:#fde3e3}
+.button.danger-solid{background:#b3261e;color:#fff}
+.button.danger-solid:hover{background:#991f19}

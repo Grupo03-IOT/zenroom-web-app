@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Select } from '../components/Select';
 import { useJoinedSites } from '../hooks/useJoinedSites';
-import { Activity, Bell, Check, CircleCheck, CloudOff, Copy, DoorOpen, Info, Plus, Radio, Settings2, Thermometer, TriangleAlert, Users, Volume2 } from 'lucide-react';
+import { Activity, Bell, Check, CircleCheck, Trash2, CloudOff, Copy, DoorOpen, Info, Plus, Radio, Settings2, Thermometer, TriangleAlert, Users, Volume2 } from 'lucide-react';
 import { useApp } from '../App';
 import { tr, useLanguage, localeTag } from '../../shared/i18n/i18n';
 import { dateTime, decimal } from '../../shared/format/dates';
@@ -52,6 +52,7 @@ export function AdminRooms() {
     const [newRoom, setNewRoom] = useState({ siteId: '', displayName: '', capacity: '' });
     const [capacityEdit, setCapacityEdit] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const chosen = rooms.find(room => room.id === editId) || rooms[0];
     const capacityText = capacityEdit ?? String(chosen?.capacity ?? '');
     useEffect(() => { setCapacityEdit(null); }, [chosen?.id]);
@@ -97,6 +98,20 @@ export function AdminRooms() {
         }
         finally { setBusy(false); }
     }
+    async function removeRoom() {
+        if (!chosen) return;
+        setBusy(true);
+        try {
+            await monitoringApi.deleteRoom(session.token, chosen.id);
+            setRooms(items => items.filter(room => room.id !== chosen.id));
+            setEditId('');
+            setDeleting(false);
+            notify(`${chosen.displayName}: ${tr('room deleted.')}`);
+            await refresh();
+        }
+        catch (cause) { notify(cause instanceof Error ? cause.message : tr('Could not delete the room')); }
+        finally { setBusy(false); }
+    }
     async function addSite(event: React.FormEvent) {
         event.preventDefault();
         try {
@@ -112,7 +127,8 @@ export function AdminRooms() {
     }
     return <><div className="toolbar"><div className="button-group">{sites.map(site => <button key={site.id} className={`button small ${selectedSite?.id === site.id ? 'primary' : 'outline'}`} onClick={() => selectSite(site.id)} disabled={selectedSite?.id === site.id}>{site.name}</button>)}</div><div className="toolbar-spacer"/><button className="button outline" onClick={() => setAddingSite(true)}><Plus />{tr("Add site")}</button><button className="button primary" onClick={openAddRoom} disabled={!sites.length}><Plus />{tr("Add room")}</button></div>
     <div className="content-with-aside"><Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr("Room")}</th><th>{tr("Code")}</th><th>{tr("Floor")}</th><th>{tr("People when occupied")}</th></tr></thead><tbody>{rooms.map(room => <tr key={room.id} onClick={() => setEditId(room.id)} className={`clickable ${chosen?.id === room.id ? 'selected-row' : ''}`}><td>{room.displayName}</td><td>{room.code}</td><td>{room.floor || '—'}</td><td>{room.capacity ?? 1}</td></tr>)}</tbody></table>{!rooms.length && <p className="table-empty">{tr('This site has no rooms yet.')}</p>}</div></Card>
-    <Card id="edit-room-card"><h2>{tr("Edit room")}</h2><p className="muted">{tr("Choose a room in the table or in the list.")}</p><form onSubmit={savePeople}><label>{tr("Room")}<Select value={chosen?.id || ''} onChange={setEditId} disabled={!rooms.length} placeholder={tr("No rooms")} options={rooms.map(room => ({ value: room.id, label: room.displayName }))}/></label><label>{tr("People when occupied (1-500)")}<input type="number" min="1" max="500" step="1" value={capacityText} onChange={event => setCapacityEdit(event.target.value)} disabled={!chosen} data-testid="room-capacity"/></label><p className="muted">{tr("Leave empty to use 1 person.")}</p><div className="button-row"><button type="button" className="button outline" onClick={() => setCapacityEdit(null)} disabled={capacityEdit == null}>{tr("Cancel")}</button><button className="button primary" disabled={busy || !chosen || parseCapacity(capacityText) == null}>{tr("Save")}</button></div></form></Card></div>
+    <Card id="edit-room-card"><h2>{tr("Edit room")}</h2><p className="muted">{tr("Choose a room in the table or in the list.")}</p><form onSubmit={savePeople}><label>{tr("Room")}<Select value={chosen?.id || ''} onChange={setEditId} disabled={!rooms.length} placeholder={tr("No rooms")} options={rooms.map(room => ({ value: room.id, label: room.displayName }))}/></label><label>{tr("People when occupied (1-500)")}<input type="number" min="1" max="500" step="1" value={capacityText} onChange={event => setCapacityEdit(event.target.value)} disabled={!chosen} data-testid="room-capacity"/></label><p className="muted">{tr("Leave empty to use 1 person.")}</p><div className="button-row"><button type="button" className="button outline" onClick={() => setCapacityEdit(null)} disabled={capacityEdit == null}>{tr("Cancel")}</button><button className="button primary" disabled={busy || !chosen || parseCapacity(capacityText) == null}>{tr("Save")}</button></div></form><div className="danger-zone"><button type="button" className="button danger full" disabled={busy || !chosen} onClick={() => setDeleting(true)} data-testid="delete-room"><Trash2 />{tr("Delete room")}</button></div></Card></div>
+    {deleting && chosen && <div className="modal-backdrop"><div className="card modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-room-title"><h2 id="delete-room-title">{tr("Delete room")} {chosen.displayName}?</h2><p className="muted">{tr("The room disappears from the site together with its devices. Its history of readings, alerts and reports is kept, and you can register the devices again in another room with the same code.")}</p><div className="inline-note">{tr("If a device keeps sending data with this room code, the room will be created again automatically.")}</div><div className="button-row"><button type="button" className="button outline" onClick={() => setDeleting(false)} autoFocus>{tr("Cancel")}</button><button type="button" className="button danger-solid" disabled={busy} onClick={() => void removeRoom()} data-testid="confirm-delete-room"><Trash2 />{tr("Delete room")}</button></div></div></div>}
     {addingRoom && <div className="modal-backdrop"><form className="card modal" onSubmit={addRoom}><h2>{tr("Add room")}</h2><label>{tr("Site")}<Select value={newRoom.siteId} onChange={siteId => setNewRoom({ ...newRoom, siteId })} options={sites.map(site => ({ value: site.id, label: site.name }))}/></label><label>{tr("Room name")}<input value={newRoom.displayName} onChange={e => setNewRoom({ ...newRoom, displayName: e.target.value })} maxLength={120} required/></label><label>{tr("People when occupied (1-500)")}<input type="number" min="1" max="500" step="1" value={newRoom.capacity} onChange={e => setNewRoom({ ...newRoom, capacity: e.target.value })}/></label><p className="muted">{tr("Leave empty to use 1 person.")}</p><div className="button-row"><button type="button" className="button outline" onClick={() => setAddingRoom(false)}>{tr("Cancel")}</button><button className="button primary" disabled={busy || !newRoom.siteId || !newRoom.displayName.trim() || newCapacity === null}>{tr("Add room")}</button></div></form></div>}
     {addingSite && <div className="modal-backdrop"><form className="card modal" onSubmit={addSite}><h2>{tr("Add site")}</h2><label>{tr("Name")}<input value={newSite.name} onChange={e => setNewSite({ ...newSite, name: e.target.value })} required/></label><label>{tr("Code")}<input value={newSite.code} onChange={e => setNewSite({ ...newSite, code: e.target.value })} required/></label><label>{tr("Address")}<input value={newSite.address} onChange={e => setNewSite({ ...newSite, address: e.target.value })}/></label><div className="button-row"><button type="button" className="button outline" onClick={() => setAddingSite(false)}>{tr("Cancel")}</button><button className="button primary">{tr("Add site")}</button></div></form></div>}
   </>;
