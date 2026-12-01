@@ -7,10 +7,10 @@ import { alertRoomName, ruleLabel } from './AlertsScreen';
 import { DiscomfortReportsPanel } from './DiscomfortScreens';
 import { Card, Empty, Kpi, StatusBadge, Unavailable } from '../components/Ui';
 import { SensorReadings } from '../components/SensorReadings';
-import { hasRecentReading, noiseReading, occupancyPeople } from '../../contexts/monitoring/domain/models';
-import type { Device, Room, RoomType, Reading } from '../../contexts/monitoring/domain/models';
+import { defaultRoomType, hasRecentReading, noiseReading, occupancyPeople } from '../../contexts/monitoring/domain/models';
+import type { Device, Room, Reading } from '../../contexts/monitoring/domain/models';
 import { ApiError } from '../../shared/api/http';
-import { monitoringApi } from '../../contexts/monitoring/infrastructure/monitoringApi';
+import { ensureDefaultRoomType, monitoringApi } from '../../contexts/monitoring/infrastructure/monitoringApi';
 import { alertingApi } from '../../contexts/alerting/infrastructure/alertingApi';
 import type { Threshold } from '../../contexts/alerting/domain/models';
 import { createEdgeCredential, listEdgeCredentials, listUsers, revokeEdgeCredential, setUserActive } from '../../contexts/identity/infrastructure/identityApi';
@@ -23,7 +23,6 @@ const metricLabels: Record<string, [
     string,
     string
 ]> = { laeq: ['Noise (LAeq)', 'dB(A)'], l10: ['Peaks (L10)', 'dB(A)'], ppd: ['Discomfort (PPD)', '%'], temp_c: ['Temperature', '°C'], occupied_pct: ['Occupied time', '%'] };
-function roomTypeName(room: Room, types: RoomType[]) { return room.roomType?.displayName || types.find(type => type.id === room.roomTypeId)?.displayName || (room.classified ? tr('Room') : '—'); }
 function fmt(value: number | null | undefined, suffix = '') { return value == null ? '—' : `${Number(value.toFixed(1))}${suffix}`; }
 function peopleText(room: Room) { const people = occupancyPeople(room); return people == null ? tr('Occupancy not available') : `${people} ${tr(people === 1 ? 'person' : 'people')}`; }
 function parseCapacity(text: string): number | null | undefined { const value = text.trim(); if (!value) return undefined; const number = Number(value); return Number.isInteger(number) && number >= 1 && number <= 500 ? number : null; }
@@ -43,49 +42,48 @@ export function Overview() {
   </>;
 }
 export function AdminRooms() {
-    const { session, rooms, roomTypes, sites, selectedSite, selectSite, setRooms, setSites, navigate, notify, refresh } = useApp();
-    const [classifyId, setClassifyId] = useState<string>('');
-    const [typeId, setTypeId] = useState('');
+    const { session, rooms, roomTypes, sites, selectedSite, selectSite, setRooms, setSites, notify, refresh } = useApp();
+    const [editId, setEditId] = useState<string>('');
     const [addingSite, setAddingSite] = useState(false);
     const [newSite, setNewSite] = useState({ code: '', name: '', address: '', timezone: 'America/Lima' });
     const [addingRoom, setAddingRoom] = useState(false);
-    const [newRoom, setNewRoom] = useState({ siteId: '', displayName: '', roomTypeId: '', capacity: '' });
-    const [newRoomTypes, setNewRoomTypes] = useState<RoomType[]>([]);
+    const [newRoom, setNewRoom] = useState({ siteId: '', displayName: '', capacity: '' });
     const [capacityEdit, setCapacityEdit] = useState<string | null>(null);
-    const unclassified = rooms.filter(room => !room.classified);
-    const chosen = rooms.find(room => room.id === classifyId) || unclassified[0];
+    const [busy, setBusy] = useState(false);
+    const chosen = rooms.find(room => room.id === editId) || rooms[0];
     const capacityText = capacityEdit ?? String(chosen?.capacity ?? '');
     useEffect(() => { setCapacityEdit(null); }, [chosen?.id]);
-    useEffect(() => {
-        if (!addingRoom || !newRoom.siteId) return;
-        let cancelled = false;
-        void monitoringApi.roomTypes(session.token, newRoom.siteId).then(types => { if (!cancelled) setNewRoomTypes(types); }).catch(() => { if (!cancelled) setNewRoomTypes([]); });
-        return () => { cancelled = true; };
-    }, [addingRoom, newRoom.siteId, session.token]);
     function openAddRoom() {
-        setNewRoom({ siteId: selectedSite?.id || sites[0]?.id || '', displayName: '', roomTypeId: '', capacity: '' });
-        setNewRoomTypes([]);
+        setNewRoom({ siteId: selectedSite?.id || sites[0]?.id || '', displayName: '', capacity: '' });
         setAddingRoom(true);
     }
     const newCapacity = parseCapacity(newRoom.capacity);
     async function addRoom(event: React.FormEvent) {
         event.preventDefault();
         if (newCapacity === null) { notify(tr('Enter a whole number between 1 and 500.')); return; }
+        setBusy(true);
         try {
-            const created = await monitoringApi.createRoom(session.token, { siteId: newRoom.siteId, displayName: newRoom.displayName.trim(), roomTypeId: newRoom.roomTypeId || undefined, capacity: newCapacity });
+            // Cada sala nueva recibe el tipo interno del local para que se le apliquen los umbrales.
+            const known = newRoom.siteId === selectedSite?.id && roomTypes.length ? roomTypes : undefined;
+            const type = await ensureDefaultRoomType(session.token, newRoom.siteId, known);
+            const created = await monitoringApi.createRoom(session.token, { siteId: newRoom.siteId, displayName: newRoom.displayName.trim(), roomTypeId: type.id, capacity: newCapacity });
             if (created.siteId === selectedSite?.id) setRooms(items => [...items.filter(room => room.id !== created.id), created]);
             else selectSite(created.siteId);
             setAddingRoom(false);
+            setEditId(created.id);
             notify(tr('Room created.'));
             await refresh();
         }
         catch (cause) {
             notify(cause instanceof ApiError && cause.code === 'MONITORING_ROOM_NAME_DUPLICATED' ? tr('A room with this name already exists in this site.') : cause instanceof Error ? cause.message : tr('Could not create room'));
         }
+        finally { setBusy(false); }
     }
-    async function savePeople() {
+    async function savePeople(event: React.FormEvent) {
+        event.preventDefault();
         const capacity = parseCapacity(capacityText);
         if (!chosen || capacity == null) { notify(tr('Enter a whole number between 1 and 500.')); return; }
+        setBusy(true);
         try {
             const updated = await monitoringApi.updateRoom(session.token, chosen.id, { capacity });
             setRooms(items => items.map(room => room.id === chosen.id ? { ...room, ...updated, latest: updated.latest ?? room.latest } : room));
@@ -95,22 +93,7 @@ export function AdminRooms() {
         catch (cause) {
             notify(cause instanceof Error ? cause.message : tr('Could not save people'));
         }
-    }
-    async function classify() {
-        if (!chosen || !typeId) {
-            notify('Choose a room type first.');
-            return;
-        }
-        try {
-            const updated = await monitoringApi.classifyRoom(session.token, chosen.id, typeId);
-            setRooms(items => items.map(room => room.id === chosen.id ? updated : room));
-            notify(`${chosen.displayName} ${tr('classified.')}`);
-            setClassifyId('');
-            setTypeId('');
-        }
-        catch (cause) {
-            notify(cause instanceof Error ? cause.message : 'Could not classify room');
-        }
+        finally { setBusy(false); }
     }
     async function addSite(event: React.FormEvent) {
         event.preventDefault();
@@ -125,10 +108,10 @@ export function AdminRooms() {
             notify(cause instanceof Error ? cause.message : 'Could not create site');
         }
     }
-    return <><div className="toolbar"><div className="button-group">{sites.map(site => <button key={site.id} className={`button small ${selectedSite?.id === site.id ? 'primary' : 'outline'}`} onClick={() => selectSite(site.id)} disabled={selectedSite?.id === site.id}>{site.name}</button>)}</div><div className="toolbar-spacer"/><button className="button outline" onClick={() => navigate('room-types')}><Settings2 />{tr("Room types")}</button><button className="button outline" onClick={() => setAddingSite(true)}><Plus />{tr("Add site")}</button><button className="button primary" onClick={openAddRoom} disabled={!sites.length}><Plus />{tr("Add room")}</button></div>
-    {unclassified.length > 0 && <div className="warning-banner"><TriangleAlert />{unclassified.length}{tr(" rooms have no type yet, so no thresholds apply to them.")}<button className="button outline small" onClick={() => { setClassifyId(unclassified[0].id); document.getElementById('classify-card')?.scrollIntoView({ behavior: 'smooth' }); }}>{tr("Classify now")}</button></div>}
-    <div className="content-with-aside"><Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr("Room")}</th><th>{tr("Code")}</th><th>{tr("Floor")}</th><th>{tr("Type")}</th><th>{tr("Capacity")}</th><th>{tr("Classification")}</th></tr></thead><tbody>{rooms.map(room => <tr key={room.id} onClick={() => { setClassifyId(room.id); setTypeId(room.roomTypeId || ''); setCapacityEdit(null); }} className="clickable"><td>{room.displayName}</td><td>{room.code}</td><td>{room.floor || '—'}</td><td>{roomTypeName(room, roomTypes)}</td><td>{room.capacity ?? '—'}</td><td><span className={`status ${room.classified ? 'status-optimal' : 'status-moderate'}`}><i />{tr(room.classified ? 'Classified' : 'Unclassified')}</span></td></tr>)}</tbody></table></div></Card><Card id="classify-card"><h2>{tr("Classify room")}</h2><p className="muted">{tr("The room type defines which comfort thresholds the room uses.")}</p><label>{tr("Room")}<select value={chosen?.id || ''} onChange={e => { setClassifyId(e.target.value); setTypeId(''); }}>{rooms.map(room => <option key={room.id} value={room.id}>{room.code} · {room.displayName}</option>)}{rooms.length === 0 && <option>{tr("No unclassified rooms")}</option>}</select></label><div className="radio-list">{roomTypes.map(type => <label key={type.id}><input type="radio" name="roomtype" checked={typeId === type.id} onChange={() => setTypeId(type.id)}/>{type.displayName}</label>)}</div><div className="button-row"><button className="button outline" onClick={() => setTypeId('')}>{tr("Cancel")}</button><button className="button primary" onClick={classify} disabled={!chosen}>{tr("Save type")}</button></div><label>{tr("People when occupied (1-500)")}<input type="number" min="1" max="500" step="1" value={capacityText} onChange={event => setCapacityEdit(event.target.value)} disabled={!chosen} data-testid="room-capacity"/></label><p className="muted">{tr("Leave empty to use 1 person.")}</p><div className="button-row"><button className="button outline" onClick={savePeople} disabled={!chosen || parseCapacity(capacityText) == null}>{tr("Save people")}</button></div></Card></div>
-    {addingRoom && <div className="modal-backdrop"><form className="card modal" onSubmit={addRoom}><h2>{tr("Add room")}</h2><label>{tr("Site")}<select value={newRoom.siteId} onChange={e => setNewRoom({ ...newRoom, siteId: e.target.value, roomTypeId: '' })} required>{sites.map(site => <option key={site.id} value={site.id}>{site.name}</option>)}</select></label><label>{tr("Room name")}<input value={newRoom.displayName} onChange={e => setNewRoom({ ...newRoom, displayName: e.target.value })} maxLength={120} required/></label><label>{tr("Room type (optional)")}<select value={newRoom.roomTypeId} onChange={e => setNewRoom({ ...newRoom, roomTypeId: e.target.value })}><option value="">{tr("No type")}</option>{newRoomTypes.map(type => <option key={type.id} value={type.id}>{type.displayName}</option>)}</select></label><label>{tr("People when occupied (1-500)")}<input type="number" min="1" max="500" step="1" value={newRoom.capacity} onChange={e => setNewRoom({ ...newRoom, capacity: e.target.value })}/></label><p className="muted">{tr("Leave empty to use 1 person.")}</p><div className="button-row"><button type="button" className="button outline" onClick={() => setAddingRoom(false)}>{tr("Cancel")}</button><button className="button primary" disabled={!newRoom.siteId || !newRoom.displayName.trim() || newCapacity === null}>{tr("Add room")}</button></div></form></div>}
+    return <><div className="toolbar"><div className="button-group">{sites.map(site => <button key={site.id} className={`button small ${selectedSite?.id === site.id ? 'primary' : 'outline'}`} onClick={() => selectSite(site.id)} disabled={selectedSite?.id === site.id}>{site.name}</button>)}</div><div className="toolbar-spacer"/><button className="button outline" onClick={() => setAddingSite(true)}><Plus />{tr("Add site")}</button><button className="button primary" onClick={openAddRoom} disabled={!sites.length}><Plus />{tr("Add room")}</button></div>
+    <div className="content-with-aside"><Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr("Room")}</th><th>{tr("Code")}</th><th>{tr("Floor")}</th><th>{tr("People when occupied")}</th></tr></thead><tbody>{rooms.map(room => <tr key={room.id} onClick={() => setEditId(room.id)} className={`clickable ${chosen?.id === room.id ? 'selected-row' : ''}`}><td>{room.displayName}</td><td>{room.code}</td><td>{room.floor || '—'}</td><td>{room.capacity ?? 1}</td></tr>)}</tbody></table>{!rooms.length && <p className="table-empty">{tr('This site has no rooms yet.')}</p>}</div></Card>
+    <Card id="edit-room-card"><h2>{tr("Edit room")}</h2><p className="muted">{tr("Choose a room in the table or in the list.")}</p><form onSubmit={savePeople}><label>{tr("Room")}<select value={chosen?.id || ''} onChange={e => setEditId(e.target.value)} disabled={!rooms.length}>{rooms.map(room => <option key={room.id} value={room.id}>{room.displayName}</option>)}{rooms.length === 0 && <option value="">{tr("No rooms")}</option>}</select></label><label>{tr("People when occupied (1-500)")}<input type="number" min="1" max="500" step="1" value={capacityText} onChange={event => setCapacityEdit(event.target.value)} disabled={!chosen} data-testid="room-capacity"/></label><p className="muted">{tr("Leave empty to use 1 person.")}</p><div className="button-row"><button type="button" className="button outline" onClick={() => setCapacityEdit(null)} disabled={capacityEdit == null}>{tr("Cancel")}</button><button className="button primary" disabled={busy || !chosen || parseCapacity(capacityText) == null}>{tr("Save")}</button></div></form></Card></div>
+    {addingRoom && <div className="modal-backdrop"><form className="card modal" onSubmit={addRoom}><h2>{tr("Add room")}</h2><label>{tr("Site")}<select value={newRoom.siteId} onChange={e => setNewRoom({ ...newRoom, siteId: e.target.value })} required>{sites.map(site => <option key={site.id} value={site.id}>{site.name}</option>)}</select></label><label>{tr("Room name")}<input value={newRoom.displayName} onChange={e => setNewRoom({ ...newRoom, displayName: e.target.value })} maxLength={120} required/></label><label>{tr("People when occupied (1-500)")}<input type="number" min="1" max="500" step="1" value={newRoom.capacity} onChange={e => setNewRoom({ ...newRoom, capacity: e.target.value })}/></label><p className="muted">{tr("Leave empty to use 1 person.")}</p><div className="button-row"><button type="button" className="button outline" onClick={() => setAddingRoom(false)}>{tr("Cancel")}</button><button className="button primary" disabled={busy || !newRoom.siteId || !newRoom.displayName.trim() || newCapacity === null}>{tr("Add room")}</button></div></form></div>}
     {addingSite && <div className="modal-backdrop"><form className="card modal" onSubmit={addSite}><h2>{tr("Add site")}</h2><label>{tr("Name")}<input value={newSite.name} onChange={e => setNewSite({ ...newSite, name: e.target.value })} required/></label><label>{tr("Code")}<input value={newSite.code} onChange={e => setNewSite({ ...newSite, code: e.target.value })} required/></label><label>{tr("Address")}<input value={newSite.address} onChange={e => setNewSite({ ...newSite, address: e.target.value })}/></label><div className="button-row"><button type="button" className="button outline" onClick={() => setAddingSite(false)}>{tr("Cancel")}</button><button className="button primary">{tr("Add site")}</button></div></form></div>}
   </>;
 }
@@ -136,6 +119,7 @@ type RangeKey = '1h' | '24h' | '7d' | 'custom';
 const rangeHours: Record<Exclude<RangeKey, 'custom'>, number> = { '1h': 1, '24h': 24, '7d': 168 };
 const rangeLabels: Record<RangeKey, string> = { '1h': 'Last available hour', '24h': 'Last 24 hours', '7d': 'Last 7 days', custom: 'Custom range' };
 const rangeButtons: Record<RangeKey, string> = { '1h': '1 hour', '24h': '24 hours', '7d': '7 days', custom: 'Custom' };
+const chartMetricLabels = { noise: 'Noise', temperature: 'Temperature', humidity: 'Humidity', occupancy: 'Occupancy' } as const;
 export function RoomDetail({ member }: {
     member: boolean;
 }) {
@@ -186,7 +170,7 @@ export function RoomDetail({ member }: {
     {room.latest && !hasRecentReading(room) && <Unavailable message="These are historical readings. The room has not reported in the last five minutes."/>}
     <div className="kpi-grid detail-kpis"><Kpi icon=<Volume2 /> label={noise.label} value={fmt(noise.value)} suffix={noise.unit} status={noise.potentiometer ? undefined : status}/><Kpi icon=<Thermometer /> label="Temperature" value={fmt(room.latest?.tempC)} suffix="°C"/><Kpi icon=<Activity /> label="Humidity" value={fmt(room.latest?.rhPct)} suffix="%"/><Kpi icon=<Users /> label="Occupancy" value={occupancyPeople(room) ?? '\u2014'} suffix={occupancyPeople(room) == null ? 'Occupancy not available' : occupancyPeople(room) === 1 ? 'person' : 'people'}/></div>
     <SensorReadings sensors={room.latest?.sensors}/>
-    <div className="content-with-aside wide"><Card><div className="card-header"><h2>{metric === 'noise' ? `${tr(noise.label)} (${noise.unit})` : tr(metric)} · {tr(rangeLabels[range])}</h2><div className="button-group">{!member && (['noise', 'temperature', 'humidity', 'occupancy'] as const).map(item => <button key={item} className={`button small ${metric === item ? 'primary' : 'outline'}`} onClick={() => setMetric(item)}>{tr(item)}</button>)}</div></div>{!member && <div className="toolbar filters-bar range-bar" role="group" aria-label={tr('Time range')} data-testid="range-selector"><div className="button-group">{(Object.keys(rangeLabels) as RangeKey[]).map(item => <button key={item} type="button" className={`button small ${range === item ? 'primary' : 'outline'}`} aria-pressed={range === item} onClick={() => setRange(item)} data-testid={`range-${item}`}>{tr(rangeButtons[item])}</button>)}</div>{range === 'custom' && <><label>{tr('From')}<input type="datetime-local" value={customFrom} max={customTo || undefined} onChange={event => setCustomFrom(event.target.value)} data-testid="range-from"/></label><label>{tr('To')}<input type="datetime-local" value={customTo} min={customFrom || undefined} onChange={event => setCustomTo(event.target.value)} data-testid="range-to"/></label></>}</div>}{rangeInvalid && (customFrom && customTo ? <div className="warning-banner" role="alert" data-testid="range-invalid">{tr('The start must be before the end.')}</div> : <p className="muted" role="status">{tr('Choose the start and the end of the range.')}</p>)}{values.length ? <div className="chart"><div className="chart-grid"><span>{high.toFixed(0)}</span><span>{((high + low) / 2).toFixed(0)}</span><span>{low.toFixed(0)}</span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label={`${tr(metric)} ${tr('trend')}`}>{threshold && <line x1="0" x2="100" y1={yOf(threshold.warnValue)} y2={yOf(threshold.warnValue)} stroke="#c0392b" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke"/>}<polyline points={points} fill="none" stroke="#2e86c1" strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg></div> : rangeInvalid ? null : <Empty title="No recent data" detail="The room has not reported readings in this period."/>}{values.length > 0 && readings.length > 0 && <div className="chart-x"><span>{dateTime(readings[0].ts, language)}</span><span>{dateTime(readings[readings.length - 1].ts, language)}</span></div>}{threshold && values.length > 0 && <p className="muted threshold-legend" data-testid="threshold-legend"><span className="threshold-swatch" aria-hidden="true"/>{tr('Warning threshold')}: {fmt(threshold.warnValue)} {metricLabels[thresholdMetric!]?.[1]}</p>}</Card><div className="aside-stack">{!member && room.latest?.forecast && room.latest.forecast.probability >= 0.85 && <Card><div className="forecast-warning" role="status">{tr('Early temperature warning')}: {Math.round(room.latest.forecast.probability * 100)}% · {room.latest.forecast.horizonMin} {tr('min forecast')}</div></Card>}<Card><h2>{tr("Door indicator")}</h2><p className="muted">{tr("The light at the door shows the room status.")}</p><div className="inline-note">{tr("Auto \u00B7 follows comfort status")}</div>{!member && <Unavailable message="Indicator commands are not exposed by Cloud API."/>}</Card>{!member && <Card><h2>{tr("Device connectivity")}</h2><>{devices.filter(device => device.roomId === room.id).map(device => <p key={device.id}>{device.code} · {tr(device.silent ? 'Offline' : 'Online')} · {tr('Lost batches')}: {device.lostBatches}</p>)}{!devices.some(device => device.roomId === room.id) && <p className="muted">{tr('No devices registered for this room.')}</p>}</></Card>}</div></div>
+    <div className="content-with-aside wide"><Card><div className="card-header"><h2>{metric === 'noise' ? `${tr(noise.label)} (${noise.unit})` : tr(chartMetricLabels[metric])} · {tr(rangeLabels[range])}</h2><div className="button-group">{!member && (['noise', 'temperature', 'humidity', 'occupancy'] as const).map(item => <button key={item} className={`button small ${metric === item ? 'primary' : 'outline'}`} onClick={() => setMetric(item)}>{tr(chartMetricLabels[item])}</button>)}</div></div>{!member && <div className="toolbar filters-bar range-bar" role="group" aria-label={tr('Time range')} data-testid="range-selector"><div className="button-group">{(Object.keys(rangeLabels) as RangeKey[]).map(item => <button key={item} type="button" className={`button small ${range === item ? 'primary' : 'outline'}`} aria-pressed={range === item} onClick={() => setRange(item)} data-testid={`range-${item}`}>{tr(rangeButtons[item])}</button>)}</div>{range === 'custom' && <><label>{tr('From')}<input type="datetime-local" value={customFrom} max={customTo || undefined} onChange={event => setCustomFrom(event.target.value)} data-testid="range-from"/></label><label>{tr('To')}<input type="datetime-local" value={customTo} min={customFrom || undefined} onChange={event => setCustomTo(event.target.value)} data-testid="range-to"/></label></>}</div>}{rangeInvalid && (customFrom && customTo ? <div className="warning-banner" role="alert" data-testid="range-invalid">{tr('The start must be before the end.')}</div> : <p className="muted" role="status">{tr('Choose the start and the end of the range.')}</p>)}{values.length ? <div className="chart"><div className="chart-grid"><span>{high.toFixed(0)}</span><span>{((high + low) / 2).toFixed(0)}</span><span>{low.toFixed(0)}</span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label={`${tr(metric)} ${tr('trend')}`}>{threshold && <line x1="0" x2="100" y1={yOf(threshold.warnValue)} y2={yOf(threshold.warnValue)} stroke="#c0392b" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke"/>}<polyline points={points} fill="none" stroke="#2e86c1" strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg></div> : rangeInvalid ? null : <Empty title="No recent data" detail="The room has not reported readings in this period."/>}{values.length > 0 && readings.length > 0 && <div className="chart-x"><span>{dateTime(readings[0].ts, language)}</span><span>{dateTime(readings[readings.length - 1].ts, language)}</span></div>}{threshold && values.length > 0 && <p className="muted threshold-legend" data-testid="threshold-legend"><span className="threshold-swatch" aria-hidden="true"/>{tr('Warning threshold')}: {fmt(threshold.warnValue)} {metricLabels[thresholdMetric!]?.[1]}</p>}</Card><div className="aside-stack">{!member && room.latest?.forecast && room.latest.forecast.probability >= 0.85 && <Card><div className="forecast-warning" role="status">{tr('Early temperature warning')}: {Math.round(room.latest.forecast.probability * 100)}% · {room.latest.forecast.horizonMin} {tr('min forecast')}</div></Card>}{!member && <Card><h2>{tr("Device connectivity")}</h2><>{devices.filter(device => device.roomId === room.id).map(device => <p key={device.id}>{device.code} · {tr(device.silent ? 'Disconnected' : 'Connected')} · {tr('Lost batches')}: {device.lostBatches}</p>)}{!devices.some(device => device.roomId === room.id) && <p className="muted">{tr('No devices registered for this room.')}</p>}</></Card>}</div></div>
   </>;
 }
 // El estado silent llega calculado por Cloud a partir del último lote del ESP32.
@@ -198,7 +182,7 @@ export function Devices() {
     const [registering, setRegistering] = useState(false);
     return <><div className="kpi-grid four"><Kpi icon=<Radio /> label="Registered" value={shown.length} suffix="devices"/><Kpi icon=<CircleCheck /> label="Online" value={online} suffix="devices" status="optimal"/><Kpi icon=<CloudOff /> label="Offline" value={shown.length - online} suffix="devices"/><Kpi icon=<DoorOpen /> label="Unassigned" value={shown.filter(device => !rooms.some(room => room.id === device.roomId)).length} suffix="devices"/></div>
     <div className="toolbar end"><button className="button outline" onClick={() => setRegistering(true)} disabled={!sites.length}><Plus />{tr('Register device')}</button><button className="button outline" onClick={() => navigate('diagnostics')}><Activity />{tr('Diagnostics')}</button><button className="button outline" onClick={() => navigate('edge-credentials')}><ShieldIcon />{tr('Edge credentials')}</button></div>
-    {shown.length ? <Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr('Device')}</th><th>{tr('Room')}</th><th>{tr('Status')}</th><th>{tr('Last seen')}</th><th>{tr('Firmware')}</th><th>{tr('Lost batches')}</th><th>{tr('Action')}</th></tr></thead><tbody>{shown.map(device => <tr key={device.id}><td>{device.code}</td><td>{rooms.find(room => room.id === device.roomId)?.displayName || device.roomId}</td><td><span className={'status ' + (device.silent ? 'status-no-data' : 'status-optimal')}><i />{tr(device.silent ? 'Offline' : 'Online')}</span></td><td>{device.lastSeen ? new Date(device.lastSeen).toLocaleString(localeTag()) : '—'}</td><td>{device.fwVersion || '—'}</td><td>{device.lostBatches}</td><td><button className="text-link" onClick={() => setEditing(device)}>{tr('Edit')}</button></td></tr>)}</tbody></table></div></Card> : <Empty title="No devices registered" detail="Devices appear after the Edge sends their readings."/>}
+    {shown.length ? <Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr('Device')}</th><th>{tr('Room')}</th><th>{tr('Status')}</th><th>{tr('Last seen')}</th><th>{tr('Firmware')}</th><th>{tr('Lost batches')}</th><th>{tr('Action')}</th></tr></thead><tbody>{shown.map(device => <tr key={device.id}><td>{device.code}</td><td>{rooms.find(room => room.id === device.roomId)?.displayName || device.roomId}</td><td><span className={'status ' + (device.silent ? 'status-no-data' : 'status-optimal')}><i />{tr(device.silent ? 'Disconnected' : 'Connected')}</span></td><td>{device.lastSeen ? new Date(device.lastSeen).toLocaleString(localeTag()) : '—'}</td><td>{device.fwVersion || '—'}</td><td>{device.lostBatches}</td><td><button className="text-link" onClick={() => setEditing(device)}>{tr('Edit')}</button></td></tr>)}</tbody></table></div></Card> : <Empty title="No devices registered" detail="Devices appear after the Edge sends their readings."/>}
     {editing && <DeviceDialog device={editing} onClose={() => setEditing(null)} token={session.token} notify={notify} onDone={async () => { setEditing(null); await refresh(); }}/>}
     {registering && <DeviceDialog token={session.token} notify={notify} onClose={() => setRegistering(false)} onDone={async () => { setRegistering(false); await refresh(); }}/>}
     </>;
@@ -255,13 +239,13 @@ function DeviceDialog({ device, token, notify, onClose, onDone }: { device?: Dev
 }
 function ShieldIcon() { return <Settings2 />; }
 export function Thresholds() {
-    const { session, roomTypes, notify, refresh } = useApp();
-    const [typeId, setTypeId] = useState('');
+    const { session, roomTypes, setRoomTypes, selectedSite, notify, refresh } = useApp();
     const [items, setItems] = useState<Threshold[]>([]);
     const [original, setOriginal] = useState<Threshold[]>([]);
     const [newMetric, setNewMetric] = useState('');
     const [busy, setBusy] = useState(false);
-    const current = roomTypes.some(type => type.id === typeId) ? typeId : roomTypes[0]?.id || '';
+    // Todas las salas comparten el tipo interno del local: sus umbrales son los de todo el coworking.
+    const current = defaultRoomType(roomTypes)?.id || '';
     useEffect(() => {
         setItems([]);
         setOriginal([]);
@@ -280,11 +264,17 @@ export function Thresholds() {
     async function save() { if (invalid) {
         notify('Warning must be below critical. Sustained minutes must be a non-negative integer.');
         return;
-    } if (!current) {
-        notify('Create a room type before saving thresholds.');
+    } if (!selectedSite) {
+        notify('Create a site before saving thresholds.');
         return;
     } setBusy(true); try {
-        const saved = await Promise.all(items.map(item => alertingApi.saveThreshold(session.token, current, item)));
+        let typeId = current;
+        if (!typeId) {
+            const created = await ensureDefaultRoomType(session.token, selectedSite.id, roomTypes);
+            setRoomTypes(types => [...types.filter(type => type.id !== created.id), created]);
+            typeId = created.id;
+        }
+        const saved = await Promise.all(items.map(item => alertingApi.saveThreshold(session.token, typeId, item)));
         setItems(saved);
         setOriginal(saved.map(item => ({ ...item })));
         await refresh();
@@ -296,7 +286,7 @@ export function Thresholds() {
     finally {
         setBusy(false);
     } }
-    return <><div className="toolbar"><div className="button-group">{roomTypes.map(type => <button key={type.id} className={`button ${current === type.id ? 'primary' : 'outline'}`} onClick={() => setTypeId(type.id)}>{type.displayName}</button>)}</div><label>{tr("Metric")}<select value={newMetric} onChange={event => setNewMetric(event.target.value)} disabled={!current}><option value="">{tr("Select a metric")}</option>{Object.entries(metricLabels).filter(([metric]) => !items.some(item => item.metric === metric)).map(([metric, labels]) => <option key={metric} value={metric}>{tr(labels[0])}</option>)}</select></label><button className="button outline" disabled={!current || !newMetric} onClick={() => { setItems(old => [...old, { metric: newMetric, warnValue: 0, criticalValue: null, sustainedMinutes: 1, enabled: true }]); setNewMetric(''); }}>{tr("Add metric")}</button><div className="toolbar-spacer"/><button className="button outline" onClick={() => setItems(original.map(item => ({ ...item })))}>{tr("Discard")}</button><button className="button primary" disabled={!items.length || busy || invalid} onClick={save}>{tr("Save thresholds")}</button></div>{invalid && <div className="warning-banner"><TriangleAlert />{tr("Warning must be below critical. Sustained minutes must be a non-negative integer.")}</div>}{items.length ? <Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr("Metric")}</th><th>{tr("Unit")}</th><th>{tr("Warning")}</th><th>{tr("Critical")}</th><th>{tr("Sustained (min)")}</th></tr></thead><tbody>{items.map((item, i) => <tr key={item.metric}><td><strong>{tr(metricLabels[item.metric]?.[0] || item.metric)}</strong></td><td>{metricLabels[item.metric]?.[1] || '—'}</td><td><input className="table-input" type="number" value={item.warnValue} onChange={event => update(i, 'warnValue', Number(event.target.value))}/></td><td><input className="table-input" type="number" value={item.criticalValue ?? ''} onChange={event => update(i, 'criticalValue', event.target.value === '' ? null : Number(event.target.value))}/></td><td><input className="table-input" type="number" min="0" step="1" value={item.sustainedMinutes} onChange={event => update(i, 'sustainedMinutes', Number(event.target.value))}/></td></tr>)}</tbody></table></div></Card> : <Empty title="No thresholds configured" detail="The selected room type has no thresholds yet. The Cloud API can save a new metric once you configure it."/>}<Card className="help-card"><h2><Info />{tr(" How alerts work")}</h2><p>{tr("An alert opens when a value stays above its threshold for the sustained minutes, and closes when the room returns to normal. Edge devices download the new values, so alerts keep working without internet. The temperature warning level is also sent to the device of each room as its forecast limit.")}</p></Card></>;
+    return <><div className="toolbar filters-bar"><label>{tr("Metric")}<select value={newMetric} onChange={event => setNewMetric(event.target.value)} disabled={!selectedSite}><option value="">{tr("Select a metric")}</option>{Object.entries(metricLabels).filter(([metric]) => !items.some(item => item.metric === metric)).map(([metric, labels]) => <option key={metric} value={metric}>{tr(labels[0])}</option>)}</select></label><button className="button outline" disabled={!selectedSite || !newMetric} onClick={() => { setItems(old => [...old, { metric: newMetric, warnValue: 0, criticalValue: null, sustainedMinutes: 1, enabled: true }]); setNewMetric(''); }}>{tr("Add metric")}</button><div className="toolbar-spacer"/><button className="button outline" onClick={() => setItems(original.map(item => ({ ...item })))}>{tr("Discard")}</button><button className="button primary" disabled={!items.length || busy || invalid} onClick={save}>{tr("Save thresholds")}</button></div>{invalid && <div className="warning-banner"><TriangleAlert />{tr("Warning must be below critical. Sustained minutes must be a non-negative integer.")}</div>}{items.length ? <Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr("Metric")}</th><th>{tr("Unit")}</th><th>{tr("Warning")}</th><th>{tr("Critical")}</th><th>{tr("Sustained (min)")}</th></tr></thead><tbody>{items.map((item, i) => <tr key={item.metric}><td><strong>{tr(metricLabels[item.metric]?.[0] || item.metric)}</strong></td><td>{metricLabels[item.metric]?.[1] || '—'}</td><td><input className="table-input" type="number" value={item.warnValue} onChange={event => update(i, 'warnValue', Number(event.target.value))}/></td><td><input className="table-input" type="number" value={item.criticalValue ?? ''} onChange={event => update(i, 'criticalValue', event.target.value === '' ? null : Number(event.target.value))}/></td><td><input className="table-input" type="number" min="0" step="1" value={item.sustainedMinutes} onChange={event => update(i, 'sustainedMinutes', Number(event.target.value))}/></td></tr>)}</tbody></table></div></Card> : <Empty title="No thresholds configured" detail="This site has no thresholds yet. Choose a metric and add it to start."/>}<Card className="help-card"><h2><Info />{tr(" How alerts work")}</h2><p>{tr("An alert opens when a value stays above its threshold for the sustained minutes, and closes when the room returns to normal. Edge devices download the new values, so alerts keep working without internet. The temperature warning level is also sent to the device of each room as its forecast limit.")}</p></Card></>;
 }
 interface ThresholdComparison { roomId: string; name: string; noiseLimit?: number; noiseMinutes: number; noisePct: number | null; tempLimit?: number; tempMinutes: number; tempPct: number | null }
 function ThresholdComparisonTable({ items }: { items: ThresholdComparison[] }) {
@@ -375,12 +365,12 @@ export function Members() {
         return () => { cancelled = true; };
     }, [session.token, tick]);
     const filtered = members.filter(member => (member.displayName + ' ' + member.email).toLowerCase().includes(search.toLowerCase()));
-    return <><div className="toolbar"><label className="search-field">{tr('Search')}<input placeholder={tr('Name or email')} value={search} onChange={event => setSearch(event.target.value)}/></label><div className="toolbar-spacer"/><button className="button primary" disabled><Plus />{tr('Invite member')}</button></div>
-    <div className="content-with-aside wide"><Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr('Name')}</th><th>{tr('Email')}</th><th>{tr('Role')}</th><th>{tr('Status')}</th><th>{tr('Action')}</th></tr></thead><tbody>{filtered.map(member => <tr key={member.id}><td>{member.displayName}</td><td>{member.email}</td><td>{tr(member.roles.includes('ADMIN') ? 'Admin' : 'Member')}</td><td><span className={'status ' + (member.active ? 'status-optimal' : 'status-no-data')}><i />{tr(member.active ? 'Active' : 'Deactivated')}</span></td><td>{member.roles.includes('ADMIN') ? '—' : <button className="text-link" onClick={() => toggle(member)}>{tr(member.active ? 'Deactivate' : 'Reactivate')}</button>}</td></tr>)}</tbody></table></div>{!filtered.length && <p className="table-empty">{tr('No members match your search.')}</p>}</Card><Card><h2>{tr('Invite member')}</h2><Unavailable message="Invitations by email are not available yet: accounts are created with a password from the sign-up form."/></Card></div></>;
+    return <><div className="toolbar"><label className="search-field">{tr('Search')}<input placeholder={tr('Name or email')} value={search} onChange={event => setSearch(event.target.value)}/></label></div>
+    <Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr('Name')}</th><th>{tr('Email')}</th><th>{tr('Role')}</th><th>{tr('Status')}</th><th>{tr('Action')}</th></tr></thead><tbody>{filtered.map(member => <tr key={member.id}><td>{member.displayName}</td><td>{member.email}</td><td>{tr(member.roles.includes('ADMIN') ? 'Admin' : 'Member')}</td><td><span className={'status ' + (member.active ? 'status-optimal' : 'status-no-data')}><i />{tr(member.active ? 'Active' : 'Deactivated')}</span></td><td>{member.roles.includes('ADMIN') ? '—' : <button className="text-link" onClick={() => toggle(member)}>{tr(member.active ? 'Deactivate' : 'Reactivate')}</button>}</td></tr>)}</tbody></table></div>{!filtered.length && <p className="table-empty">{tr('No members match your search.')}</p>}</Card></>;
 }
 // Las claves solo aparecen al crearlas; la lista nunca solicita ni conserva claves antiguas.
 export function EdgeCredentials() {
-    const { session, notify } = useApp();
+    const { session, notify, navigate } = useApp();
     const [code, setCode] = useState('');
     const [key, setKey] = useState('');
     const [keyId, setKeyId] = useState('');
@@ -417,31 +407,18 @@ export function EdgeCredentials() {
         } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not revoke credential'); }
         finally { setBusy(false); }
     }
-    return <div className="content-with-aside wide"><Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr('Node')}</th><th>{tr('Permissions')}</th><th>{tr('Status')}</th><th>{tr('Action')}</th></tr></thead><tbody>{credentials.map(item => <tr key={item.id}><td>{item.code}</td><td>{item.scopes.join(', ')}{item.active && !item.scopes.includes('alerts:write') && <small className="cell-note is-warning">{tr('Cannot upload alerts. Create a new key for this node.')}</small>}</td><td>{tr(item.active ? 'Active' : 'Revoked')}</td><td>{item.active && <button className="text-link" disabled={busy} onClick={() => void revoke(item)}>{tr('Revoke')}</button>}</td></tr>)}</tbody></table>{!credentials.length && <p className="table-empty">{tr('No credentials registered.')}</p>}</div></Card>
-    <Card><h2>{tr('New credential')}</h2><p className="muted">{tr('Create one key per edge node. It can send readings, download thresholds, report its heartbeat and upload alerts.')}</p><form onSubmit={create}><label>{tr('Node name')}<input value={code} onChange={event => setCode(event.target.value)} required/></label><button className="button primary full" disabled={busy || !code.trim()}>{tr('Generate key')}</button></form>{key && <div className="generated-key"><strong>{tr('Copy this key now')}</strong><code>{key}</code><button className="button outline" onClick={() => { void navigator.clipboard.writeText(key).then(() => notify('Key copied.')).catch(() => notify('Could not copy the key. Select and copy it manually.')); }}><Copy />{tr('Copy key')}</button></div>}</Card></div>;
+    return <><BackToDevices navigate={navigate}/><div className="content-with-aside wide"><Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr('Node')}</th><th>{tr('Permissions')}</th><th>{tr('Status')}</th><th>{tr('Action')}</th></tr></thead><tbody>{credentials.map(item => <tr key={item.id}><td>{item.code}</td><td>{item.scopes.join(', ')}{item.active && !item.scopes.includes('alerts:write') && <small className="cell-note is-warning">{tr('Cannot upload alerts. Create a new key for this node.')}</small>}</td><td>{tr(item.active ? 'Active' : 'Revoked')}</td><td>{item.active && <button className="text-link" disabled={busy} onClick={() => void revoke(item)}>{tr('Revoke')}</button>}</td></tr>)}</tbody></table>{!credentials.length && <p className="table-empty">{tr('No credentials registered.')}</p>}</div></Card>
+    <Card><h2>{tr('New credential')}</h2><p className="muted">{tr('Create one key per edge node. It can send readings, download thresholds, report its heartbeat and upload alerts.')}</p><form onSubmit={create}><label>{tr('Node name')}<input value={code} onChange={event => setCode(event.target.value)} required/></label><button className="button primary full" disabled={busy || !code.trim()}>{tr('Generate key')}</button></form>{key && <div className="generated-key"><strong>{tr('Copy this key now')}</strong><code>{key}</code><button className="button outline" onClick={() => { void navigator.clipboard.writeText(key).then(() => notify('Key copied.')).catch(() => notify('Could not copy the key. Select and copy it manually.')); }}><Copy />{tr('Copy key')}</button></div>}</Card></div></>;
 }
-export function RoomTypes() {
-    const { session, selectedSite, roomTypes, setRoomTypes, navigate, notify } = useApp();
-    const [code, setCode] = useState('');
-    const [name, setName] = useState('');
-    async function add(event: React.FormEvent) { event.preventDefault(); if (!selectedSite)
-        return; try {
-        const created = await monitoringApi.createRoomType(session.token, selectedSite.id, { code, displayName: name, description: '' });
-        setRoomTypes(items => [...items, created]);
-        setCode('');
-        setName('');
-        notify('Room type created.');
-    }
-    catch (cause) {
-        notify(cause instanceof Error ? cause.message : 'Could not create room type');
-    } }
-    return <><button className="text-link back-link" onClick={() => navigate('rooms')}>{tr("\u2190 Sites and rooms")}</button><div className="content-with-aside wide"><Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr("Type")}</th><th>{tr("Code")}</th><th>{tr("Action")}</th></tr></thead><tbody>{roomTypes.map(type => <tr key={type.id}><td>{type.displayName}</td><td>{type.code}</td><td><button className="text-link" onClick={() => navigate('thresholds')}>{tr("Edit thresholds")}</button></td></tr>)}</tbody></table></div></Card><Card><h2>{tr("Add room type")}</h2><p className="muted">{tr("Configure its comfort thresholds after creating it.")}</p><form onSubmit={add}><label>{tr("Code")}<input value={code} onChange={event => setCode(event.target.value)} placeholder={tr("e.g. phone-booth")} required/></label><label>{tr("Display name")}<input value={name} onChange={event => setName(event.target.value)} placeholder={tr("e.g. Phone booth")} required/></label><div className="button-row"><button type="button" className="button outline" onClick={() => navigate('rooms')}>{tr("Cancel")}</button><button className="button primary">{tr("Add type")}</button></div></form></Card></div></>;
+// Diagnóstico y credenciales se abren desde Dispositivos: este enlace devuelve a esa pantalla.
+function BackToDevices({ navigate }: { navigate: (page: 'devices') => void }) {
+    return <button className="text-link back-link" onClick={() => navigate('devices')}>{tr('← Devices')}</button>;
 }
 // Cloud determina online/stale/offline con el latido recibido de cada gateway.
 export function Diagnostics() {
-    const { gateways, devices, session } = useApp();
+    const { gateways, devices, session, navigate } = useApp();
 
     if (session.role !== 'ADMIN') return <Empty title="Administrator access required" detail="Only administrators can view Edge diagnostics."/>;
-    return <><div className="kpi-grid four"><Kpi icon=<Radio /> label="Edge nodes" value={gateways.length} suffix="nodes"/><Kpi icon=<CircleCheck /> label="Online" value={gateways.filter(gateway => gateway.status === 'online').length} suffix="nodes"/><Kpi icon=<Activity /> label="Pending upload" value={gateways.reduce((total, gateway) => total + gateway.pendingUpload, 0)} suffix="minutes"/><Kpi icon=<Radio /> label="Devices" value={devices.length} suffix="devices"/></div>
-    {gateways.length ? <Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr('Node')}</th><th>{tr('Status')}</th><th>{tr('Last seen')}</th><th>{tr('Version')}</th><th>{tr('Pending upload')}</th><th>{tr('Rooms')}</th></tr></thead><tbody>{gateways.map(gateway => <tr key={gateway.id}><td>{gateway.code}</td><td>{tr(gateway.status === 'online' ? 'Online' : gateway.status === 'stale' ? 'Delayed heartbeat' : 'Offline')}</td><td>{gateway.lastSeen ? new Date(gateway.lastSeen).toLocaleString(localeTag()) : '—'}</td><td>{gateway.version || '—'}</td><td>{gateway.pendingUpload}</td><td>{gateway.roomsReported}</td></tr>)}</tbody></table></div></Card> : <Empty title="No Edge nodes registered" detail="Edge nodes appear after their first heartbeat."/>}</>;
+    return <><BackToDevices navigate={navigate}/><div className="kpi-grid four"><Kpi icon=<Radio /> label="Edge nodes" value={gateways.length} suffix="nodes"/><Kpi icon=<CircleCheck /> label="Online" value={gateways.filter(gateway => gateway.status === 'online').length} suffix="nodes"/><Kpi icon=<Activity /> label="Pending upload" value={gateways.reduce((total, gateway) => total + gateway.pendingUpload, 0)} suffix="minutes"/><Kpi icon=<Radio /> label="Devices" value={devices.length} suffix="devices"/></div>
+    {gateways.length ? <Card className="table-card"><div className="table-scroll"><table><thead><tr><th>{tr('Node')}</th><th>{tr('Status')}</th><th>{tr('Last seen')}</th><th>{tr('Version')}</th><th>{tr('Pending upload')}</th><th>{tr('Rooms')}</th></tr></thead><tbody>{gateways.map(gateway => <tr key={gateway.id}><td>{gateway.code}</td><td>{tr(gateway.status === 'online' ? 'Connected' : gateway.status === 'stale' ? 'Delayed heartbeat' : 'Disconnected')}</td><td>{gateway.lastSeen ? new Date(gateway.lastSeen).toLocaleString(localeTag()) : '—'}</td><td>{gateway.version || '—'}</td><td>{gateway.pendingUpload}</td><td>{gateway.roomsReported}</td></tr>)}</tbody></table></div></Card> : <Empty title="No Edge nodes registered" detail="Edge nodes appear after their first heartbeat."/>}</>;
 }

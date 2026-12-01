@@ -13,8 +13,6 @@ export function SensorReadings({ sensors }: { sensors: SensorMetrics | null | un
             <div><dt>{tr('PIR movement')}</dt><dd>{tr(sensors.movement ? 'Detected' : 'Not detected')}</dd></div>
             <div><dt>{tr('Distance')}</dt><dd>{sensors.distanceCm == null ? tr('No echo') : `${sensors.distanceCm.toFixed(2)} cm`}</dd></div>
             <div><dt>{tr('Potentiometer')}</dt><dd>{sensors.potentiometer} <small>/ 4095 ADC</small></dd></div>
-            {[sensors.button1, sensors.button2, sensors.button3].map((pressed, index) => <div key={index}><dt>{tr('Button')} {index + 1}</dt><dd>{tr(pressed ? 'Pressed' : 'Released')}</dd></div>)}
         </dl>
-        <p className="muted">{tr('Button states are sampled every two seconds. Brief presses between samples may not appear.')}</p>
     </Card>;
 }

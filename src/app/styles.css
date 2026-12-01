@@ -11,7 +11,7 @@
 /* Datos fisicos del ESP32: valores ADC y estados de la ultima muestra. */
 .physical-sensors { margin-bottom: 24px; }
 .physical-sensors .card-header { flex-wrap: wrap; gap: 12px; }
-.sensor-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
+.sensor-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0 0; }
 .sensor-values > div { padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; }
 .sensor-values dt { color: #64748b; font-size: 14px; }
 .sensor-values dd { margin: 8px 0 0; font-size: 22px; font-weight: 600; }
@@ -86,3 +86,8 @@
 .threshold-comparison{margin-top:20px}
 .threshold-comparison h3{font-size:14px;margin:0 0 8px}
 .filters-bar .checkbox-label input{width:auto}
+/* Salas: fila elegida para editar */
+tr.selected-row{background:#eef6fb}
+/* Ayuda: preguntas frecuentes */
+.faq-card{max-width:900px}.faq-list{display:flex;flex-direction:column}.faq-item{border-top:1px solid #e1e7eb;padding:14px 0}.faq-item:first-child{border-top:0;padding-top:4px}.faq-item summary{cursor:pointer;font-weight:600;font-size:15px;color:#0f2a3d;list-style-position:outside}.faq-item summary::marker{color:#2e86c1}.faq-item p{margin:10px 0 0;color:#5c7080;font-size:14px;line-height:1.55}.faq-foot{margin:18px 0 0}
+.side-footer button.active{color:#fff;font-weight:600}

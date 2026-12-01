@@ -5,13 +5,13 @@ export type AuthMode = 'login' | 'signup'
 
 const pages = new Set<Page>([
   'overview', 'rooms', 'room-detail', 'devices', 'alerts', 'insights', 'reports',
-  'members', 'thresholds', 'edge-credentials', 'room-types', 'diagnostics',
+  'members', 'thresholds', 'edge-credentials', 'diagnostics', 'help',
   'member-rooms', 'member-detail', 'member-report', 'profile', 'terms', 'privacy',
 ])
 
 const adminOnly = new Set<Page>([
   'overview', 'rooms', 'room-detail', 'devices', 'alerts', 'insights', 'reports',
-  'members', 'thresholds', 'edge-credentials', 'room-types',
+  'members', 'thresholds', 'edge-credentials',
 ])
 
 const memberOnly = new Set<Page>(['member-rooms', 'member-detail', 'member-report'])
