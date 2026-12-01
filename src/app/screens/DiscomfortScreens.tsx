@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { DatePicker } from '../components/DatePicker';
 import { Select } from '../components/Select';
 import type { FormEvent } from 'react'
 import { FileSpreadsheet, FileText, Send } from 'lucide-react'
@@ -138,8 +139,8 @@ export function DiscomfortReportsPanel() {
     <div className="toolbar filters-bar" role="search" aria-label={tr('Discomfort report filters')}>
       <label>{tr('Room')}<Select value={roomId} onChange={setRoomId} testId="discomfort-filter-room" options={[{ value: '', label: tr('All rooms') }, ...rooms.map(room => ({ value: room.id, label: room.displayName }))]}/></label>
       <label>{tr('Reason')}<Select value={category} onChange={value => setCategory(value as DiscomfortCategory | '')} testId="discomfort-filter-category" options={[{ value: '', label: tr('All reasons') }, ...discomfortCategories.map(item => ({ value: item.value, label: tr(item.label) }))]}/></label>
-      <label>{tr('From')}<input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)}/></label>
-      <label>{tr('To')}<input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)}/></label>
+      <label>{tr('From')}<DatePicker value={from} onChange={setFrom} max={to || undefined}/></label>
+      <label>{tr('To')}<DatePicker value={to} onChange={setTo} min={from || undefined}/></label>
       <label className="checkbox-label"><input type="checkbox" checked={onlyDiscrepancies} onChange={event => setOnlyDiscrepancies(event.target.checked)} data-testid="discomfort-filter-discrepancy"/>{tr('Only discrepancies')}</label>
       <div className="toolbar-spacer"/>
       <div className="button-group report-downloads">

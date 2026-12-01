@@ -760,4 +760,13 @@ export const spanish: Record<string, string> = {
   'Live': 'En vivo',
   'just now': 'ahora',
   'ago': 'hace',
+  'Select a month': 'Elige un mes',
+  'Previous year': 'Año anterior',
+  'Next year': 'Año siguiente',
+  'Time': 'Hora',
+  'Hour': 'Hora',
+  'Minute': 'Minutos',
+  'Clear': 'Borrar',
+  'Done': 'Listo',
+  'Any date': 'Cualquier fecha',
 }
