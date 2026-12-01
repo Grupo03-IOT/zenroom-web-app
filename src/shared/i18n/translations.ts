@@ -682,5 +682,8 @@ export const spanish: Record<string, string> = {
   'No coworking matches your search.': 'Ningún coworking coincide con tu búsqueda.',
   'Your coworkings': 'Tus coworkings',
   'All coworkings': 'Todos los coworkings',
+  'In range': 'En rango',
+  'Near the limit': 'Cerca del límite',
+  'Out of range': 'Fuera de rango',
   'High humidity': 'Humedad alta',
 }
