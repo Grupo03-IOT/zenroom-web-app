@@ -276,7 +276,7 @@ export const spanish: Record<string, string> = {
   'No thresholds configured': 'No hay umbrales configurados',
   'The selected room type has no thresholds yet. The Cloud API can save a new metric once you configure it.': 'Este tipo de sala aún no tiene umbrales. Cloud API puede guardar una nueva métrica cuando la configures.',
   'How alerts work': 'Cómo funcionan las alertas',
-  'An alert opens when a value stays above its threshold for the sustained minutes, and closes when the room returns to normal. Edge devices download the new values, so alerts keep working without internet. The temperature warning level is also sent to the device of each room as its forecast limit.': 'Una alerta se abre si un valor supera el umbral durante los minutos indicados y se cierra cuando la sala vuelve a la normalidad. Edge descarga los nuevos valores para seguir vigilando aun sin internet. El nivel de advertencia de temperatura también se envía al dispositivo de cada sala como su límite de pronóstico.',
+  'An alert opens when a value stays above its threshold for the sustained minutes, and closes when the room returns to normal. Edge devices download the new values, so alerts keep working without internet. The temperature, humidity and noise levels are also sent to the device of each room, which uses them for its traffic light and its buzzer.': 'Se abre una alerta cuando un valor se mantiene sobre su umbral durante los minutos indicados y se cierra cuando la sala vuelve a la normalidad. Los nodos Edge descargan los nuevos valores, así que las alertas siguen funcionando sin internet. Los niveles de temperatura, humedad y ruido también se envían al dispositivo de cada sala, que los usa para su semáforo y su buzzer.',
   'Alerts are awaiting Cloud API': 'Alertas pendientes de Cloud API',
   'Edge evaluates alerts locally, but Cloud API does not currently expose an alert list or actions to acknowledge and close them. The web app therefore cannot show a reliable live alert count yet.': 'Edge evalúa alertas localmente, pero Cloud API aún no permite consultarlas, atenderlas ni cerrarlas. Por eso la web todavía no puede mostrar un conteo real confiable.',
   'Active (': 'Activas (',
@@ -741,4 +741,9 @@ export const spanish: Record<string, string> = {
   'Excel report downloaded.': 'Reporte Excel descargado.',
   'The CSV has every reading and compares each room against its warning thresholds.': 'El CSV trae todas las lecturas y compara cada sala con sus umbrales de advertencia.',
   'The report summarizes each room with charts of temperature, humidity and noise, and the time above each threshold.': 'El reporte resume cada sala con gráficos de temperatura, humedad y ruido, y el tiempo sobre cada umbral.',
+  'Account details': 'Datos de la cuenta',
+  'In range': 'En rango',
+  'Near the limit': 'Cerca del límite',
+  'Out of range': 'Fuera de rango',
+  'High humidity': 'Humedad alta',
 }

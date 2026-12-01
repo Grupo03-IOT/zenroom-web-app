@@ -45,6 +45,7 @@ export function correctiveActionProblem(text: string): 'required' | 'too-short' 
 export const alertRules: Record<string, { label: string; unit: string }> = {
   sustained_noise: { label: 'Sustained noise', unit: 'dB(A)' },
   thermal_discomfort: { label: 'Thermal discomfort', unit: '% PPD' },
+  high_humidity: { label: 'High humidity', unit: '%' },
   device_offline: { label: 'Device offline', unit: '' },
 }
 
