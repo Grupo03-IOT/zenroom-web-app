@@ -1,5 +1,13 @@
 export interface Site { id: string; code: string; name: string; address: string; timezone: string }
 export interface RoomType { id: string; siteId: string; code: string; displayName: string; description: string }
+// Todas las salas son de coworking: usan un único tipo interno ("Meeting room") que define sus umbrales.
+// La web no muestra el tipo; lo asigna sola a cada sala nueva o sin clasificar.
+export const defaultRoomTypeData = { code: 'meeting-room', displayName: 'Meeting room', description: '' }
+export function defaultRoomType(types: RoomType[]): RoomType | undefined {
+  return types.find(type => type.code === defaultRoomTypeData.code)
+    ?? types.find(type => /meeting/i.test(`${type.code} ${type.displayName}`))
+    ?? types[0]
+}
 export interface TemperatureForecast { probability: number; horizonMin: number; temperatureLimitC: number; modelVersion?: string | null; generatedAt?: string | null }
 export interface SensorMetrics { sampledAt: string; movement: boolean; distanceCm: number | null; potentiometer: number; button1: boolean; button2: boolean; button3: boolean }
 export interface Latest { ts: string; laeq: number | null; tempC: number | null; rhPct: number | null; ppd: number | null; thermalVerdict: string | null; occupiedPct: number | null; complete: boolean; forecast?: TemperatureForecast | null; sensors?: SensorMetrics | null }

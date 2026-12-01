@@ -1,5 +1,6 @@
 import { patch, post, request } from '../../../shared/api/http'
 import type { Device, Gateway, Reading, Room, RoomType, Site } from '../domain/models'
+import { defaultRoomType, defaultRoomTypeData } from '../domain/models'
 
 export const monitoringApi = {
   sites: (token: string) => request<Site[]>('/api/v1/sites', {}, token),
@@ -16,4 +17,10 @@ export const monitoringApi = {
   registerDevice: (token: string, data: { code: string; roomId: string }) => post<Device>('/api/v1/devices', data, token),
   reassignDevice: (token: string, deviceId: string, roomId: string, confirmReassign = false) => patch<Device>(`/api/v1/devices/${deviceId}`, confirmReassign ? { roomId, confirmReassign } : { roomId }, token),
   readings: (token: string, roomId: string, from: string, to: string) => request<Reading[]>(`/api/v1/rooms/${roomId}/readings?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {}, token),
+}
+
+/** Tipo interno de las salas del local; se crea si el local aún no tiene ninguno. */
+export async function ensureDefaultRoomType(token: string, siteId: string, known?: RoomType[]): Promise<RoomType> {
+  const types = known ?? await monitoringApi.roomTypes(token, siteId)
+  return defaultRoomType(types) ?? monitoringApi.createRoomType(token, siteId, defaultRoomTypeData)
 }

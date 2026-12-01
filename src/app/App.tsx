@@ -4,14 +4,15 @@ import type { Session, Role } from '../contexts/identity/domain/session';
 import { signIn, signUp, signUpAdmin } from '../contexts/identity/infrastructure/identityApi';
 import { roomStatus } from '../contexts/monitoring/domain/models';
 import type { Device, Gateway, Room, RoomStatus, RoomType, Site } from '../contexts/monitoring/domain/models';
-import { monitoringApi } from '../contexts/monitoring/infrastructure/monitoringApi';
+import { ensureDefaultRoomType, monitoringApi } from '../contexts/monitoring/infrastructure/monitoringApi';
 import type { Alert, Threshold } from '../contexts/alerting/domain/models';
 import { alertingApi } from '../contexts/alerting/infrastructure/alertingApi';
 import type { SessionExpiredDetail } from '../shared/api/http';
 import { accountDisabledCode, sessionExpiredEvent } from '../shared/api/http';
 import { AuthScreen } from './screens/AuthScreen';
 import { Shell } from './components/Shell';
-import { Overview, AdminRooms, RoomDetail, Devices, Thresholds, Reports, Members, EdgeCredentials, RoomTypes, Diagnostics } from './screens/AdminScreens';
+import { Overview, AdminRooms, RoomDetail, Devices, Thresholds, Reports, Members, EdgeCredentials, Diagnostics } from './screens/AdminScreens';
+import { Help } from './screens/HelpScreen';
 import { Alerts } from './screens/AlertsScreen';
 import { Insights } from './screens/InsightsScreen';
 import { MemberRooms, MemberProfile } from './screens/MemberScreens';
@@ -21,7 +22,7 @@ import type { LegalKind } from '../shared/legal/legalDocuments';
 import { useLanguage } from '../shared/i18n/i18n';
 import { canVisit, defaultPage, legalPage, pathForPage, readRoute, safeNext } from './routing';
 import type { AuthMode } from './routing';
-export type Page = 'overview' | 'rooms' | 'room-detail' | 'devices' | 'alerts' | 'insights' | 'reports' | 'members' | 'thresholds' | 'edge-credentials' | 'room-types' | 'diagnostics' | 'member-rooms' | 'member-detail' | 'member-report' | 'profile' | 'terms' | 'privacy';
+export type Page = 'overview' | 'rooms' | 'room-detail' | 'devices' | 'alerts' | 'insights' | 'reports' | 'members' | 'thresholds' | 'edge-credentials' | 'diagnostics' | 'member-rooms' | 'member-detail' | 'member-report' | 'profile' | 'help' | 'terms' | 'privacy';
 interface AppState {
     session: Session;
     page: Page;
@@ -260,6 +261,27 @@ export default function App() {
         });
         return () => { cancelled = true; };
     }, [session?.token, selectedSite?.id, allRooms]);
+    // Las salas que Cloud registra solo (primer minuto del Edge) llegan sin tipo. Todas son salas de
+    // coworking, así que se les asigna el tipo interno del local para que se les apliquen los umbrales.
+    const classifying = useRef(new Set<string>());
+    useEffect(() => {
+        if (!session || session.role !== 'ADMIN' || !selectedSite) return;
+        const pending = allRooms.filter(room => room.siteId === selectedSite.id && !room.classified && !classifying.current.has(room.id));
+        if (!pending.length) return;
+        pending.forEach(room => classifying.current.add(room.id));
+        void (async () => {
+            try {
+                const type = await ensureDefaultRoomType(session.token, selectedSite.id);
+                const updated = await Promise.all(pending.map(room => monitoringApi.classifyRoom(session.token, room.id, type.id)));
+                if (activeToken.current !== session.token) return;
+                setRooms(items => items.map(room => {
+                    const next = updated.find(item => item.id === room.id);
+                    return next ? { ...room, ...next, latest: next.latest ?? room.latest } : room;
+                }));
+            }
+            catch { /* Sin permiso o sin conexión: la sala se intentará clasificar en la próxima sesión. */ }
+        })();
+    }, [session, selectedSite?.id, allRooms]);
     const [refreshMs, setRefreshMsState] = useState<number>(() => {
         const saved = Number(window.localStorage.getItem('zenroom.refreshMs'));
         return [10000, 30000, 60000, 300000].includes(saved) ? saved : 30000;
@@ -320,7 +342,7 @@ function renderPage(page: Page, navigate: AppState['navigate']): ReactNode {
         case 'members': return <Members />;
         case 'thresholds': return <Thresholds />;
         case 'edge-credentials': return <EdgeCredentials />;
-        case 'room-types': return <RoomTypes />;
+        case 'help': return <Help />;
         case 'diagnostics': return <Diagnostics />;
         case 'member-rooms': return <MemberRooms />;
         case 'member-detail': return <RoomDetail member/>;
