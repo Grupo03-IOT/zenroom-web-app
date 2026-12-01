@@ -102,3 +102,39 @@ tr.selected-row{background:#eef6fb}
 .faq-foot{margin:18px 12px 0}
 @media(prefers-reduced-motion:reduce){.faq-answer,.faq-question svg,.faq-question{transition:none}}
 .side-footer button.active{color:#fff;font-weight:600}
+/* Desplegable propio (components/Select.tsx) */
+.select{position:relative;width:100%}
+.select-pill{width:auto}
+.select-trigger{width:100%;display:flex;align-items:center;gap:8px;border:1px solid #d9e1e8;background:#fff;color:#0f2a3d;border-radius:5px;padding:10px 12px;font-size:14px;font-weight:400;text-align:left;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}
+.select-trigger:hover{border-color:#b6d9ee}
+.select-trigger:focus-visible,.select.is-open .select-trigger{border-color:#2e86c1;box-shadow:0 0 0 2px #2e86c122;outline:none}
+.select-trigger:disabled{background:#f4f7fa;color:#8a9aa8;opacity:1}
+.select-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.select-value.is-placeholder{color:#8a9aa8}
+.select-chevron{width:16px;height:16px;flex:0 0 auto;color:#5c7080;transition:transform .2s ease}
+.select.is-open .select-chevron{transform:rotate(180deg)}
+.select-pill .select-trigger{border-radius:22px;padding:8px 14px;font-size:13px;font-weight:600}
+.select-pill .select-trigger img{width:17px;height:17px}
+.select-list{position:absolute;z-index:60;left:0;top:calc(100% + 6px);min-width:100%;max-height:280px;overflow:auto;margin:0;padding:6px;list-style:none;background:#fff;border:1px solid #d9e1e8;border-radius:10px;box-shadow:0 12px 32px #0f2a3d24;animation:select-in .14s ease-out}
+.select-pill .select-list{left:auto;right:0;min-width:max(100%,210px)}
+.select-option{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:7px;font-size:14px;font-weight:400;color:#0f2a3d;cursor:pointer;white-space:nowrap}
+.select-option.is-active{background:#f1f8fc}
+.select-option.is-selected{color:#2e86c1;font-weight:600}
+.select-option svg{width:16px;height:16px;color:#2e86c1;flex:0 0 auto}
+.select-empty{padding:9px 10px;color:#8a9aa8;font-size:13px}
+.filters-bar .select{min-width:180px}
+@keyframes select-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media(max-width:500px){.topbar-actions .select-pill{display:none}}
+@media(prefers-reduced-motion:reduce){.select-list{animation:none}.select-chevron,.select-trigger{transition:none}}
+/* Botón para volver (components/Ui.tsx BackButton) */
+.back-button{display:inline-flex;align-items:center;gap:6px;border:1px solid #d9e1e8;background:#fff;color:#1f4a66;border-radius:22px;padding:6px 14px 6px 10px;font-size:13px;font-weight:500;margin-bottom:16px;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.back-button svg{width:16px;height:16px;transition:transform .15s ease}
+.back-button:hover{background:#f1f8fc;border-color:#b6d9ee;color:#2e86c1}
+.back-button:hover svg{transform:translateX(-2px)}
+.back-button:focus-visible{outline:2px solid #2e86c1;outline-offset:2px}
+.detail-heading .back-button{margin-bottom:6px}
+/* Perfil y salas unidas */
+.profile-signout{margin-top:16px}
+.joined-badge{display:inline-flex;align-items:center;gap:4px;color:#1e7a3a;background:#e3f4e8;border-radius:15px;padding:2px 8px;font-size:11px;font-weight:600;width:max-content}
+.joined-badge svg{width:12px;height:12px}
+.members-note{margin-top:12px}
