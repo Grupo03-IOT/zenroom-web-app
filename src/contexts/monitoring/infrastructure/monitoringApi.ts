@@ -16,6 +16,10 @@ export const monitoringApi = {
   updateRoom: (token: string, roomId: string, data: { roomTypeId?: string; capacity?: number }) => patch<Room>(`/api/v1/rooms/${roomId}`, data, token),
   registerDevice: (token: string, data: { code: string; roomId: string }) => post<Device>('/api/v1/devices', data, token),
   reassignDevice: (token: string, deviceId: string, roomId: string, confirmReassign = false) => patch<Device>(`/api/v1/devices/${deviceId}`, confirmReassign ? { roomId, confirmReassign } : { roomId }, token),
+  // Un miembro se une a un coworking para aparecer en la lista de su administrador.
+  joinedSites: (token: string) => request<string[]>('/api/v1/sites/joined', {}, token),
+  joinSite: (token: string, siteId: string) => request<void>(`/api/v1/sites/${siteId}/membership`, { method: 'POST' }, token),
+  leaveSite: (token: string, siteId: string) => request<void>(`/api/v1/sites/${siteId}/membership`, { method: 'DELETE' }, token),
   readings: (token: string, roomId: string, from: string, to: string) => request<Reading[]>(`/api/v1/rooms/${roomId}/readings?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {}, token),
 }
 

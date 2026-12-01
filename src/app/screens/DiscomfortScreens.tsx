@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { Select } from '../components/Select';
 import type { FormEvent } from 'react'
 import { Send } from 'lucide-react'
 import { useApp } from '../App'
@@ -73,7 +74,7 @@ export function MemberReport() {
       <h2>{tr('What bothers you?')}</h2>
       <p className="muted">{tr('The site team receives your report together with the room reading of that moment. Your name is not shown to them.')}</p>
       <form onSubmit={submit} noValidate data-testid="discomfort-form">
-        <label>{tr('Room')}<select value={roomId} onChange={event => setChosenRoom(event.target.value)} required data-testid="discomfort-room">{rooms.map(room => <option key={room.id} value={room.id}>{room.displayName}</option>)}</select></label>
+        <label>{tr('Room')}<Select value={roomId} onChange={setChosenRoom} testId="discomfort-room" options={rooms.map(room => ({ value: room.id, label: room.displayName }))}/></label>
         <fieldset className="choice-group" aria-describedby={touched && !category ? reasonId : undefined}>
           <legend>{tr('Reason')}</legend>
           <div className="radio-list">{discomfortCategories.map(item => <label key={item.value}><input type="radio" name="discomfort-category" value={item.value} checked={category === item.value} onChange={() => setCategory(item.value)} data-testid={`discomfort-category-${item.value.toLowerCase()}`}/>{tr(item.label)}</label>)}</div>
@@ -121,8 +122,8 @@ export function DiscomfortReportsPanel() {
 
   return <div className="discomfort-panel" data-testid="discomfort-panel">
     <div className="toolbar filters-bar" role="search" aria-label={tr('Discomfort report filters')}>
-      <label>{tr('Room')}<select value={roomId} onChange={event => setRoomId(event.target.value)} data-testid="discomfort-filter-room"><option value="">{tr('All rooms')}</option>{rooms.map(room => <option key={room.id} value={room.id}>{room.displayName}</option>)}</select></label>
-      <label>{tr('Reason')}<select value={category} onChange={event => setCategory(event.target.value as DiscomfortCategory | '')} data-testid="discomfort-filter-category"><option value="">{tr('All reasons')}</option>{discomfortCategories.map(item => <option key={item.value} value={item.value}>{tr(item.label)}</option>)}</select></label>
+      <label>{tr('Room')}<Select value={roomId} onChange={setRoomId} testId="discomfort-filter-room" options={[{ value: '', label: tr('All rooms') }, ...rooms.map(room => ({ value: room.id, label: room.displayName }))]}/></label>
+      <label>{tr('Reason')}<Select value={category} onChange={value => setCategory(value as DiscomfortCategory | '')} testId="discomfort-filter-category" options={[{ value: '', label: tr('All reasons') }, ...discomfortCategories.map(item => ({ value: item.value, label: tr(item.label) }))]}/></label>
       <label>{tr('From')}<input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)}/></label>
       <label>{tr('To')}<input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)}/></label>
       <label className="checkbox-label"><input type="checkbox" checked={onlyDiscrepancies} onChange={event => setOnlyDiscrepancies(event.target.checked)} data-testid="discomfort-filter-discrepancy"/>{tr('Only discrepancies')}</label>

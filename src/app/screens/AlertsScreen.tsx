@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { Select } from '../components/Select';
 import type { FormEvent, KeyboardEvent } from 'react'
 import { CircleCheck } from 'lucide-react'
 import { useApp } from '../App'
@@ -80,7 +81,7 @@ export function Alerts() {
       </div>
     </div>
     <div className="toolbar filters-bar" role="search" aria-label={tr('Alert filters')}>
-      <label>{tr('Room')}<select value={roomId} onChange={event => setRoomId(event.target.value)} data-testid="alerts-filter-room"><option value="">{tr('All rooms')}</option>{rooms.map(room => <option key={room.id} value={room.id}>{room.displayName}</option>)}</select></label>
+      <label>{tr('Room')}<Select value={roomId} onChange={setRoomId} testId="alerts-filter-room" options={[{ value: '', label: tr('All rooms') }, ...rooms.map(room => ({ value: room.id, label: room.displayName }))]}/></label>
       <label>{tr('From')}<input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} data-testid="alerts-filter-from"/></label>
       <label>{tr('To')}<input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} data-testid="alerts-filter-to"/></label>
       {status !== 'OPEN' && <label className="checkbox-label"><input type="checkbox" checked={onlyWithAction} onChange={event => setOnlyWithAction(event.target.checked)} data-testid="alerts-filter-has-action"/>{tr('Only with corrective action')}</label>}
