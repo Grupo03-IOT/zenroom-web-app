@@ -5,6 +5,7 @@ import type { Page } from '../App';
 import { useApp } from '../App';
 import { tr } from '../../shared/i18n/i18n';
 import { LanguageToggle } from './LanguageToggle';
+import { CoworkingPicker } from './CoworkingPicker';
 import { Select } from './Select';
 import logo from '../../shared/assets/logo-isotype.svg';
 import dashboardIcon from '../../shared/assets/icon-dashboard.svg';
@@ -70,7 +71,7 @@ export function Logo() { return <span className="brand"><img className="brand-ma
 export function Shell({ children }: {
     children: ReactNode;
 }) {
-    const { session, page, navigate, selectedSite, sites, selectSite, loading, error, notice, refreshMs, setRefreshMs, openAlerts } = useApp();
+    const { session, page, navigate, selectedSite, sites, selectSite, allRooms, loading, error, notice, refreshMs, setRefreshMs, openAlerts } = useApp();
     const openCount = openAlerts?.length;
     const alertLabel = openCount == null ? tr('Open alerts: unavailable') : `${tr('Open alerts')}: ${openCount}`;
     const [menuOpen, setMenuOpen] = useState(false);
@@ -97,7 +98,9 @@ export function Shell({ children }: {
         <div className="topbar-actions">
           <LanguageToggle />
           <Select variant="pill" ariaLabel={tr('Refresh every')} value={String(refreshMs)} onChange={value => setRefreshMs(Number(value))} options={[10000, 30000, 60000, 300000].map(ms => ({ value: String(ms), label: `${tr('Refresh every')} ${ms < 60000 ? `${ms / 1000} s` : `${ms / 60000} min`}` }))}/>
-          {sites.length > 0 && <Select variant="pill" ariaLabel={tr("Select site")} icon={<img src={locationIcon} alt=""/>} value={selectedSite?.id || ''} onChange={selectSite} options={sites.map(site => ({ value: site.id, label: site.name }))}/>}
+          {sites.length > 0 && (isAdmin
+            ? <Select variant="pill" ariaLabel={tr("Select site")} icon={<img src={locationIcon} alt=""/>} value={selectedSite?.id || ''} onChange={selectSite} options={sites.map(site => ({ value: site.id, label: site.name }))}/>
+            : <CoworkingPicker token={session.token} sites={sites} rooms={allRooms} selectedSite={selectedSite} onSelect={selectSite}/>)}
           {isAdmin && <button className={`alert-pill ${openCount ? 'has-open' : 'is-clear'}`} onClick={() => navigate('alerts')} aria-label={alertLabel} title={alertLabel} data-testid="header-open-alerts"><img src={alertPillIcon} alt=""/><span className="alert-pill-text">{tr('Open alerts')}</span><b className="alert-pill-count" aria-live="polite">{openCount ?? '—'}</b></button>}
           <button className="avatar" onClick={() => navigate('profile')} aria-label={tr("Open profile")}>{session.name[0]?.toUpperCase() || 'S'}</button>
         </div>
