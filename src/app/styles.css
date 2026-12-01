@@ -230,3 +230,18 @@ tr.selected-row{background:#eef6fb}
 .kpi-in-range .kpi-level-badge{color:#1e7a3a;background:#e3f4e8}
 .kpi-near .kpi-level-badge{color:#976300;background:#fff1d6}
 .kpi-out .kpi-level-badge{color:#b3261e;background:#fde3e3}
+/* Buscador de salas del miembro: una sola caja con ícono, botón para borrar y foco azul. */
+.room-search{display:flex;flex-direction:column;gap:6px;flex:1 1 320px;max-width:440px}
+.room-search-label{color:#5c7080;font-size:12px;font-weight:500}
+.room-search-box{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #d9e1e8;border-radius:10px;padding:0 6px 0 12px;min-height:44px;transition:border-color .15s ease,box-shadow .15s ease}
+.room-search-box:hover{border-color:#b6d9ee}
+.room-search-box:focus-within{border-color:#2e86c1;box-shadow:0 0 0 3px #2e86c122}
+.room-search-box img{width:18px;height:18px;opacity:.7;flex:0 0 auto}
+.room-search-box input{flex:1;min-width:0;border:0;outline:none;background:transparent;color:#0f2a3d;font-size:14px;padding:10px 0}
+.room-search-box input::placeholder{color:#8a9aa8}
+.room-search-box input::-webkit-search-cancel-button{display:none}
+.room-search-box button{border:0;background:none;color:#5c7080;padding:6px;border-radius:50%;display:grid;place-items:center}
+.room-search-box button:hover{background:#f1f8fc}
+.room-search-box button svg{width:16px;height:16px}
+.member-filter-row{align-items:flex-end;gap:12px}
+@media(max-width:500px){.room-search{max-width:none;flex-basis:100%}}
