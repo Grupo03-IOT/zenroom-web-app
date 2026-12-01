@@ -1,3 +1,6 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useApp } from '../App';
 import { tr } from '../../shared/i18n/i18n';
 import { Card } from '../components/Ui';
@@ -26,15 +29,49 @@ const member: Faq[] = [
     { question: 'How do I report a problem in a room?', answer: 'Use "Report discomfort", choose the room and describe what bothers you. The site team receives your report and can follow it up.' },
 ];
 
+// Anima la altura entre 0 y la medida real del contenido, igual al abrir y al cerrar.
+// Abierta queda en "auto" para adaptarse si cambia el ancho; cerrada sale del foco y del lector.
+function Collapsible({ open, id, labelledBy, children }: { open: boolean; id: string; labelledBy: string; children: ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const [height, setHeight] = useState(open ? 'auto' : '0px');
+    const mounted = useRef(false);
+    useLayoutEffect(() => {
+        if (!mounted.current) { mounted.current = true; return; }
+        const element = ref.current;
+        if (!element) return;
+        // Sin animaciones no llega transitionend: se abre o cierra directamente.
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setHeight(open ? 'auto' : '0px'); return; }
+        const full = `${element.scrollHeight}px`;
+        if (open) { setHeight(full); return; }
+        // Desde "auto" no hay transición: se fija la altura actual y en el siguiente cuadro se lleva a 0.
+        setHeight(full);
+        const frame = requestAnimationFrame(() => requestAnimationFrame(() => setHeight('0px')));
+        return () => cancelAnimationFrame(frame);
+    }, [open]);
+    return <div ref={ref} className="faq-answer" id={id} role="region" aria-labelledby={labelledBy} inert={!open} style={{ height }}
+        onTransitionEnd={event => { if (event.propertyName === 'height' && open) setHeight('auto'); }}>{children}</div>;
+}
+
 export function Help() {
     const { session } = useApp();
     const items = [...common, ...(session.role === 'ADMIN' ? admin : member)];
+    const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+    const toggle = (index: number) => setOpen(current => {
+        const next = new Set(current);
+        if (!next.delete(index)) next.add(index);
+        return next;
+    });
     return <Card className="faq-card">
         <h2>{tr('Frequently asked questions')}</h2>
-        <div className="faq-list">{items.map(item => <details key={item.question} className="faq-item">
-            <summary>{tr(item.question)}</summary>
-            <p>{tr(item.answer)}</p>
-        </details>)}</div>
+        <div className="faq-list">{items.map((item, index) => {
+            const expanded = open.has(index);
+            return <div key={item.question} className={`faq-item ${expanded ? 'open' : ''}`}>
+                <h3 className="faq-heading"><button type="button" className="faq-question" id={`faq-q-${index}`} aria-expanded={expanded} aria-controls={`faq-a-${index}`} onClick={() => toggle(index)}>
+                    <span>{tr(item.question)}</span><ChevronDown aria-hidden="true" />
+                </button></h3>
+                <Collapsible open={expanded} id={`faq-a-${index}`} labelledBy={`faq-q-${index}`}><p>{tr(item.answer)}</p></Collapsible>
+            </div>;
+        })}</div>
         <p className="muted faq-foot">{tr('Did not find your answer? Contact the administrator of your coworking space.')}</p>
     </Card>;
 }
