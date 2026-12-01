@@ -746,4 +746,7 @@ export const spanish: Record<string, string> = {
   'Near the limit': 'Cerca del límite',
   'Out of range': 'Fuera de rango',
   'High humidity': 'Humedad alta',
+  'This screen could not be shown': 'No se pudo mostrar esta pantalla',
+  'The data may have arrived incomplete. Reload to try again.': 'Puede que los datos hayan llegado incompletos. Recarga para intentarlo de nuevo.',
+  'Reload': 'Recargar',
 }

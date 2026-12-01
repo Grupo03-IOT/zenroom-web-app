@@ -10,6 +10,7 @@ import { alertingApi } from '../contexts/alerting/infrastructure/alertingApi';
 import type { SessionExpiredDetail } from '../shared/api/http';
 import { accountDisabledCode, sessionExpiredEvent } from '../shared/api/http';
 import { AuthScreen } from './screens/AuthScreen';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Shell } from './components/Shell';
 import { Overview, AdminRooms, RoomDetail, Devices, Thresholds, Reports, Members, EdgeCredentials, Diagnostics } from './screens/AdminScreens';
 import { Help } from './screens/HelpScreen';
@@ -207,7 +208,7 @@ export default function App() {
             ]);
             if (activeToken.current !== session.token) return;
             const [nextSites, nextRooms, nextDevices, nextGateways] = results;
-            if (nextSites.status === 'fulfilled') {
+            if (nextSites.status === 'fulfilled' && Array.isArray(nextSites.value)) {
                 setSites(nextSites.value);
                 // Sin una elección previa, el miembro empieza en un coworking al que se unió.
                 const joined = session.role === 'ADMIN' || selectedSiteIdRef.current
@@ -215,12 +216,12 @@ export default function App() {
                 const preferred = nextSites.value.find(site => joined.includes(site.id)) ?? nextSites.value[0];
                 setSelectedSiteId(id => nextSites.value.some(site => site.id === id) ? id : preferred?.id || '');
             }
-            if (nextRooms.status === 'fulfilled') {
+            if (nextRooms.status === 'fulfilled' && Array.isArray(nextRooms.value)) {
                 setRooms(nextRooms.value);
                 hasData.current = true;
             }
-            if (nextDevices.status === 'fulfilled') setDevices(nextDevices.value);
-            if (nextGateways.status === 'fulfilled') setGateways(nextGateways.value);
+            if (nextDevices.status === 'fulfilled' && Array.isArray(nextDevices.value)) setDevices(nextDevices.value);
+            if (nextGateways.status === 'fulfilled' && Array.isArray(nextGateways.value)) setGateways(nextGateways.value);
             const failed = results.find(result => result.status === 'rejected');
             if (failed?.status === 'rejected') throw failed.reason;
             setError('');
@@ -349,7 +350,7 @@ export default function App() {
         return <PublicLegalPage kind={publicPage} onOpen={openPublicPage} onBack={() => navigateAuth('login')}/>;
     if (!session)
         return <AuthScreen notice={authNotice} mode={authMode} onModeChange={navigateAuth} onLogin={login} onRegister={register}/>;
-    return <Context.Provider value={context}><Shell>{renderPage(page, navigate)}</Shell></Context.Provider>;
+    return <Context.Provider value={context}><Shell><ErrorBoundary key={`${page}:${selectedRoomId ?? ''}`}>{renderPage(page, navigate)}</ErrorBoundary></Shell></Context.Provider>;
 }
 function renderPage(page: Page, navigate: AppState['navigate']): ReactNode {
     switch (page) {
