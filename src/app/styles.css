@@ -193,3 +193,30 @@ tr.selected-row{background:#eef6fb}
 @media(max-width:760px){.coworking-trigger{max-width:150px;padding:7px 10px;font-size:12px}.coworking-backdrop{display:block;position:fixed;inset:0;z-index:59;border:0;background:#0f2a3d66}.coworking-panel{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;max-height:85vh;border-radius:20px 20px 0 0;animation:coworking-up .2s ease-out}}
 @keyframes coworking-up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.coworking-panel{animation:none}.coworking-trigger-chevron{transition:none}}
+/* Calendario propio (components/DatePicker.tsx) */
+.date-picker{position:relative;width:100%}
+.date-trigger{width:100%;display:flex;align-items:center;gap:8px;border:1px solid #d9e1e8;background:#fff;color:#0f2a3d;border-radius:5px;padding:10px 12px;font-size:14px;text-align:left;transition:border-color .15s ease,box-shadow .15s ease}
+.date-trigger:hover{border-color:#b6d9ee}
+.date-trigger:focus-visible{border-color:#2e86c1;box-shadow:0 0 0 2px #2e86c122;outline:none}
+.date-trigger:disabled{background:#f4f7fa;color:#8a9aa8}
+.date-trigger .select-value{color:#0f2a3d}
+.date-trigger.is-placeholder .select-value{color:#8a9aa8}
+.date-trigger-icon{width:17px;height:17px;color:#2e86c1;flex:0 0 auto}
+.date-picker.is-open .select-chevron{transform:rotate(180deg)}
+.date-pop{position:absolute;z-index:60;left:0;top:calc(100% + 6px);width:280px;max-width:min(280px,calc(100vw - 48px));padding:12px;background:#fff;border:1px solid #d9e1e8;border-radius:10px;box-shadow:0 12px 32px #0f2a3d24;animation:select-in .14s ease-out}
+.date-pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.date-pop-head strong{font-size:14px;text-transform:capitalize}
+.date-nav{border:0;background:transparent;color:#5c7080;padding:6px;border-radius:6px;display:grid;place-items:center}
+.date-nav:hover{background:#f1f8fc;color:#2e86c1}
+.date-nav:focus-visible{outline:2px solid #2e86c1;outline-offset:1px}
+.date-nav svg{width:16px;height:16px}
+.date-week,.date-days{display:grid;grid-template-columns:repeat(7,1fr)}
+.date-week span{text-align:center;font-size:11px;font-weight:600;color:#5c7080;padding:4px 0 6px}
+.date-day{position:relative;border:0;background:transparent;color:#0f2a3d;font-size:13px;height:32px;border-radius:16px;display:grid;place-items:center;cursor:pointer}
+.date-day:hover:not(:disabled){background:#f1f8fc}
+.date-day:focus-visible{outline:2px solid #2e86c1;outline-offset:-2px}
+.date-day:disabled{color:#b9c4cd;cursor:not-allowed}
+.date-day.is-selected{background:#2e86c1;color:#fff;font-weight:600}
+.date-day.is-today::after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:#2e86c1}
+.date-day.is-selected.is-today::after{background:#fff}
+@media(prefers-reduced-motion:reduce){.date-pop{animation:none}}
