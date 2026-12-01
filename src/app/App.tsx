@@ -40,6 +40,8 @@ interface AppState {
     devices: Device[];
     gateways: Gateway[];
     statusFor: (room: Room) => RoomStatus;
+    /** Umbrales del tipo de sala (vacío si no tiene): colorean las tarjetas del detalle. */
+    thresholdsFor: (room: Room) => Threshold[];
     /** Alerta OPEN más grave de la sala, si la hay (reutiliza openAlerts; sin petición extra). */
     alertFor: (room: Room) => Alert | undefined;
     roomTypes: RoomType[];
@@ -151,6 +153,7 @@ export default function App() {
     const openAlerts = allOpenAlerts && allOpenAlerts.filter(alert => rooms.some(room => room.id === alert.roomId));
     const alertFor = (room: Room) => [...(openAlerts || []), ...allAckAlerts].filter(alert => alert.roomId === room.id && alert.status !== 'CLOSED')
         .sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical'))[0];
+    const thresholdsFor = (room: Room) => thresholdsByType[room.roomTypeId || ''] || [];
     const statusFor = (room: Room) => roomStatus(room, thresholdsByType[room.roomTypeId || ''] || [], alertFor(room));
     const openRoom = (room: Room) => navigate(session?.role === 'MEMBER' ? 'member-detail' : 'room-detail', room.id);
     const signOut = useCallback(() => {
@@ -339,7 +342,7 @@ export default function App() {
     };
     const context = useMemo<AppState | null>(() => session ? ({
         session, page, navigate, selectedRoom, openRoom, sites, selectedSite, selectSite: setSelectedSiteId, refreshMs, setRefreshMs,
-        rooms, allRooms, devices, gateways, statusFor, alertFor, roomTypes, loading, error, notice, notify, refresh,
+        rooms, allRooms, devices, gateways, statusFor, thresholdsFor, alertFor, roomTypes, loading, error, notice, notify, refresh,
         setRooms, setRoomTypes, setSites, signOut, renameSession, openAlerts, refreshAlerts,
     }) : null, [session, page, selectedRoomId, selectedRoom, sites, selectedSite, rooms, allRooms, devices, gateways, thresholdsByType, roomTypes, loading, error, notice, refresh, refreshMs, setRefreshMs, allOpenAlerts, refreshAlerts]);
     if (!session && publicPage)
