@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Select } from '../components/Select';
 import { DatePicker } from '../components/DatePicker';
 import { useJoinedRoom } from '../hooks/useJoinedRoom';
+import { useLiveSample } from '../hooks/useLiveSample';
 import { Activity, Bell, Check, CircleCheck, Download, Trash2, CloudOff, Copy, DoorOpen, Info, Plus, Radio, Settings2, Thermometer, TriangleAlert, Users, Volume2 } from 'lucide-react';
 import { useApp } from '../App';
 import { tr, useLanguage, localeTag } from '../../shared/i18n/i18n';
@@ -10,7 +11,7 @@ import { alertRoomName, ruleLabel } from './AlertsScreen';
 import { DiscomfortReportsPanel } from './DiscomfortScreens';
 import { BackButton, Card, Empty, Kpi, StatusBadge, Unavailable } from '../components/Ui';
 import { SensorReadings } from '../components/SensorReadings';
-import { defaultRoomType, hasRecentReading, metricLevel, noiseReading, occupancyPeople } from '../../contexts/monitoring/domain/models';
+import { defaultRoomType, hasRecentReading, metricLevel, noiseReading, occupancyPeople, roomStatus } from '../../contexts/monitoring/domain/models';
 import type { Device, Room, RoomMembership, Reading } from '../../contexts/monitoring/domain/models';
 import { ApiError } from '../../shared/api/http';
 import { ensureDefaultRoomType, monitoringApi } from '../../contexts/monitoring/infrastructure/monitoringApi';
@@ -161,6 +162,7 @@ export function RoomDetail({ member }: {
     const [customFrom, setCustomFrom] = useState('');
     const [customTo, setCustomTo] = useState('');
     const [thresholds, setThresholds] = useState<Threshold[]>([]);
+    const live = useLiveSample(session.token, room?.id);
     const rangeInvalid = range === 'custom' && (!customFrom || !customTo || customFrom >= customTo);
     // La serie solo se vacía al cambiar de sala o de rango; un minuto nuevo la actualiza sin parpadeo.
     useEffect(() => { setReadings([]); }, [room?.id, range, customFrom, customTo]);
@@ -185,10 +187,19 @@ export function RoomDetail({ member }: {
     }, [room?.roomTypeId, session.token, member]);
     if (!room)
         return <Empty title="Select a room" detail="Open a room from the directory." action=<button className="button primary" onClick={() => navigate(member ? 'member-rooms' : 'rooms')}>{tr("View rooms")}</button>/>;
-    const status = statusFor(room);
-    const noise = noiseReading(room.latest);
+    // Con muestra en vivo, ruido, temperatura, humedad y sensores muestran el valor de hace pocos
+    // segundos; la ocupación sigue siendo la del minuto. Sin ella, todo sale del minuto agregado.
+    const shown: Room = live ? { ...room, latest: {
+        ...(room.latest ?? { laeq: null, tempC: null, rhPct: null, ppd: null, thermalVerdict: null, occupiedPct: null, complete: false }),
+        ts: new Date(Date.now() - live.ageS * 1000).toISOString(),
+        laeq: live.laeq ?? room.latest?.laeq ?? null, tempC: live.tempC, rhPct: live.rhPct,
+        sensors: { ...(room.latest?.sensors ?? { potentiometer: 0, button1: false, button2: false, button3: false }),
+            sampledAt: live.sampledAt, movement: !!live.movement, distanceCm: live.distanceCm },
+    } } : room;
+    const status = live ? roomStatus(shown, thresholdsFor(room)) : statusFor(room);
+    const noise = noiseReading(shown.latest);
     // Solo con lecturas recientes: marcar datos históricos como "en rango" confundiría.
-    const levelOf = (metric: 'laeq' | 'temp_c' | 'rh_pct', value: number | null | undefined) => hasRecentReading(room) ? metricLevel(metric, value, thresholdsFor(room)) : undefined;
+    const levelOf = (metric: 'laeq' | 'temp_c' | 'rh_pct', value: number | null | undefined) => hasRecentReading(shown) ? metricLevel(metric, value, thresholdsFor(room)) : undefined;
     const values = readings.map(item => metric === 'noise' ? (noise.potentiometer ? item.sensors?.potentiometer : item.acoustic?.laeq) : metric === 'temperature' ? item.climate?.tempC : metric === 'humidity' ? item.climate?.rhPct : item.occupancy?.occupiedPct).filter((item): item is number => typeof item === 'number');
     const thresholdMetric = metric === 'noise' ? (noise.potentiometer ? undefined : 'laeq') : metric === 'temperature' ? 'temp_c' : metric === 'humidity' ? 'rh_pct' : metric === 'occupancy' ? 'occupied_pct' : undefined;
     const threshold = thresholdMetric ? thresholds.find(item => item.metric === thresholdMetric && item.enabled) : undefined;
@@ -198,10 +209,10 @@ export function RoomDetail({ member }: {
     const yOf = (value: number) => 90 - ((value - low) / spread) * 65;
     const points = values.map((value, i) => `${(i / Math.max(1, values.length - 1)) * 100},${yOf(value)}`).join(' ');
     return <><div className="detail-heading"><div><BackButton label="Rooms" onClick={() => navigate(member ? 'member-rooms' : 'rooms')}/><h2>{room.displayName}</h2><p>{tr("Rooms / Floor ")}{room.floor || '—'} / {room.displayName}{tr(" \u00B7 capacity ")}{room.capacity ?? '—'}</p></div>{member ? <div className="button-group"><button className={`button ${joinedHere ? 'outline' : 'primary'}`} disabled={joining} onClick={() => void toggleJoin()} data-testid="join-room">{joinedHere ? <><Check />{tr("You are in this room · Leave")}</> : <><Plus />{tr(membership ? "Move to this room" : "Join this room")}</>}</button><button className="button primary" onClick={() => navigate('member-report')}>{tr("Report discomfort")}</button></div> : <div className="button-group"><button className="button outline" onClick={() => navigate('thresholds')}>{tr("Edit thresholds")}</button><button className="button primary" onClick={() => navigate('reports')}>{tr("Report")}</button></div>}</div>
-    <div className="status-line"><StatusBadge status={status}/><span>{tr("Last reading ")}{room.latest ? new Date(room.latest.ts).toLocaleString(localeTag()) : tr('unavailable')}</span>{alertFor(room) && <span>{tr('Active alert')}: {ruleLabel(alertFor(room)!.rule)}</span>}</div>
-    {room.latest && !hasRecentReading(room) && <Unavailable message="These are historical readings. The room has not reported in the last five minutes."/>}
-    <div className="kpi-grid detail-kpis"><Kpi icon=<Volume2 /> label={noise.label} value={fmt(noise.value)} suffix={noise.unit} level={levelOf('laeq', noise.value)}/><Kpi icon=<Thermometer /> label="Temperature" value={fmt(room.latest?.tempC)} suffix="°C" level={levelOf('temp_c', room.latest?.tempC)}/><Kpi icon=<Activity /> label="Humidity" value={fmt(room.latest?.rhPct)} suffix="%" level={levelOf('rh_pct', room.latest?.rhPct)}/><Kpi icon=<Users /> label="Occupancy" value={occupancyPeople(room) ?? '\u2014'} suffix={occupancyPeople(room) == null ? 'Occupancy not available' : occupancyPeople(room) === 1 ? 'person' : 'people'}/></div>
-    <SensorReadings sensors={room.latest?.sensors}/>
+    <div className="status-line"><StatusBadge status={status}/>{live ? <span className="live-badge" data-testid="live-badge" title={new Date(live.sampledAt).toLocaleString(localeTag())}><i aria-hidden="true"/>{tr('Live')} · {live.ageS <= 1 ? tr('just now') : `${tr('ago')} ${live.ageS} s`}</span> : <span>{tr("Last reading ")}{room.latest ? new Date(room.latest.ts).toLocaleString(localeTag()) : tr('unavailable')}</span>}{alertFor(room) && <span>{tr('Active alert')}: {ruleLabel(alertFor(room)!.rule)}</span>}</div>
+    {room.latest && !live && !hasRecentReading(room) && <Unavailable message="These are historical readings. The room has not reported in the last five minutes."/>}
+    <div className="kpi-grid detail-kpis"><Kpi icon=<Volume2 /> label={noise.label} value={fmt(noise.value)} suffix={noise.unit} level={levelOf('laeq', noise.value)}/><Kpi icon=<Thermometer /> label="Temperature" value={fmt(shown.latest?.tempC)} suffix="°C" level={levelOf('temp_c', shown.latest?.tempC)}/><Kpi icon=<Activity /> label="Humidity" value={fmt(shown.latest?.rhPct)} suffix="%" level={levelOf('rh_pct', shown.latest?.rhPct)}/><Kpi icon=<Users /> label="Occupancy" value={occupancyPeople(room) ?? '\u2014'} suffix={occupancyPeople(room) == null ? 'Occupancy not available' : occupancyPeople(room) === 1 ? 'person' : 'people'}/></div>
+    <SensorReadings sensors={shown.latest?.sensors}/>
     <div className="content-with-aside wide"><Card><div className="card-header"><h2>{metric === 'noise' ? `${tr(noise.label)} (${noise.unit})` : tr(chartMetricLabels[metric])} · {tr(rangeLabels[range])}</h2><div className="button-group">{!member && (['noise', 'temperature', 'humidity', 'occupancy'] as const).map(item => <button key={item} className={`button small ${metric === item ? 'primary' : 'outline'}`} onClick={() => setMetric(item)}>{tr(chartMetricLabels[item])}</button>)}</div></div>{!member && <div className="toolbar filters-bar range-bar" role="group" aria-label={tr('Time range')} data-testid="range-selector"><div className="button-group">{(Object.keys(rangeLabels) as RangeKey[]).map(item => <button key={item} type="button" className={`button small ${range === item ? 'primary' : 'outline'}`} aria-pressed={range === item} onClick={() => setRange(item)} data-testid={`range-${item}`}>{tr(rangeButtons[item])}</button>)}</div>{range === 'custom' && <><label>{tr('From')}<input type="datetime-local" value={customFrom} max={customTo || undefined} onChange={event => setCustomFrom(event.target.value)} data-testid="range-from"/></label><label>{tr('To')}<input type="datetime-local" value={customTo} min={customFrom || undefined} onChange={event => setCustomTo(event.target.value)} data-testid="range-to"/></label></>}</div>}{rangeInvalid && (customFrom && customTo ? <div className="warning-banner" role="alert" data-testid="range-invalid">{tr('The start must be before the end.')}</div> : <p className="muted" role="status">{tr('Choose the start and the end of the range.')}</p>)}{values.length ? <div className="chart"><div className="chart-grid"><span>{high.toFixed(0)}</span><span>{((high + low) / 2).toFixed(0)}</span><span>{low.toFixed(0)}</span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label={`${tr(metric)} ${tr('trend')}`}>{threshold && <line x1="0" x2="100" y1={yOf(threshold.warnValue)} y2={yOf(threshold.warnValue)} stroke="#c0392b" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke"/>}<polyline points={points} fill="none" stroke="#2e86c1" strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg></div> : rangeInvalid ? null : <Empty title="No recent data" detail="The room has not reported readings in this period."/>}{values.length > 0 && readings.length > 0 && <div className="chart-x"><span>{dateTime(readings[0].ts, language)}</span><span>{dateTime(readings[readings.length - 1].ts, language)}</span></div>}{threshold && values.length > 0 && <p className="muted threshold-legend" data-testid="threshold-legend"><span className="threshold-swatch" aria-hidden="true"/>{tr('Warning threshold')}: {fmt(threshold.warnValue)} {metricLabels[thresholdMetric!]?.[1]}</p>}</Card><div className="aside-stack">{!member && room.latest?.forecast && room.latest.forecast.probability >= 0.85 && <Card><div className="forecast-warning" role="status">{tr('Early temperature warning')}: {Math.round(room.latest.forecast.probability * 100)}% · {room.latest.forecast.horizonMin} {tr('min forecast')}</div></Card>}{!member && <Card><h2>{tr("Device connectivity")}</h2><>{devices.filter(device => device.roomId === room.id).map(device => <p key={device.id}>{device.code} · {tr(device.silent ? 'Disconnected' : 'Connected')} · {tr('Lost batches')}: {device.lostBatches}</p>)}{!devices.some(device => device.roomId === room.id) && <p className="muted">{tr('No devices registered for this room.')}</p>}</></Card>}</div></div>
   </>;
 }

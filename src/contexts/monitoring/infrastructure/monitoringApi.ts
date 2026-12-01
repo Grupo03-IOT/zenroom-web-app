@@ -1,5 +1,5 @@
 import { patch, post, request } from '../../../shared/api/http'
-import type { Device, Gateway, Reading, Room, RoomMembership, RoomType, Site } from '../domain/models'
+import type { Device, Gateway, LiveSample, Reading, Room, RoomMembership, RoomType, Site } from '../domain/models'
 import { defaultRoomType, defaultRoomTypeData, normalizeSite } from '../domain/models'
 
 export const monitoringApi = {
@@ -27,6 +27,8 @@ export const monitoringApi = {
   joinRoom: (token: string, roomId: string) => request<RoomMembership | undefined>(`/api/v1/rooms/${roomId}/membership`, { method: 'POST' }, token),
   leaveRoom: (token: string) => request<void>('/api/v1/rooms/membership', { method: 'DELETE' }, token),
   roomMembers: (token: string) => request<RoomMembership[]>('/api/v1/rooms/members', {}, token),
+  // 204 (undefined) si la sala no tiene muestra en vivo.
+  liveSample: (token: string, roomId: string) => request<LiveSample | undefined>(`/api/v1/rooms/${roomId}/live`, {}, token),
   readings: (token: string, roomId: string, from: string, to: string) => request<Reading[]>(`/api/v1/rooms/${roomId}/readings?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {}, token),
 }
 
