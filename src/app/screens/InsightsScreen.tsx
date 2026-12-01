@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DatePicker } from '../components/DatePicker';
 import { Select } from '../components/Select';
 import { useApp } from '../App'
 import { Card, Empty, StatusBadge } from '../components/Ui'
@@ -194,7 +195,7 @@ export function Insights() {
   return <div className="insights-screen">
     <div className="insights-toolbar">
       <label>{tr('Room')}<Select value={room.id} onChange={setRoomId} options={rooms.map(item => ({ value: item.id, label: item.displayName }))}/></label>
-      <label>{tr('Period')}<input type="month" value={selectedMonth} onChange={event => setMonth(event.target.value)} /></label>
+      <label>{tr('Period')}<DatePicker mode="month" value={selectedMonth} onChange={setMonth} /></label>
       <div className="button-group insights-export">
         <button className="button primary" disabled={exporting !== null} onClick={() => void handleReport('pdf')} data-testid="insights-download-pdf"><FileText />{tr(exporting === 'pdf' ? 'Generating…' : 'Download PDF')}</button>
         <button className="button outline" disabled={exporting !== null} onClick={() => void handleReport('xlsx')} data-testid="insights-download-xlsx"><FileSpreadsheet />{tr(exporting === 'xlsx' ? 'Generating…' : 'Download Excel')}</button>
