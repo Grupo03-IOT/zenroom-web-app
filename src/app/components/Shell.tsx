@@ -51,7 +51,7 @@ const titles: Partial<Record<Page, [
     string
 ]>> = {
     overview: ['Site overview', 'Current comfort of every room · updated every minute'],
-    rooms: ['Sites and rooms', 'Register your sites and rooms and classify each room by its use'],
+    rooms: ['Sites and rooms', 'Register your sites and rooms'],
     devices: ['Devices', 'IoT devices of the site and their connection status'],
     alerts: ['Alerts', 'Follow up each alert until the room is back to normal'],
     insights: ['Insights', 'Trends by room and their relation with the weather outside'],
@@ -59,8 +59,8 @@ const titles: Partial<Record<Page, [
     members: ['Members', 'People of your coworking who can check rooms'],
     thresholds: ['Comfort thresholds', 'An alert opens when a value stays above its level for the sustained time'],
     'edge-credentials': ['Edge credentials', 'Keys that let the local edge node send room readings to the cloud'],
-    'room-types': ['Room types', 'Each type groups rooms with the same use and comfort thresholds'],
     diagnostics: ['Diagnostics', 'Edge node health and delivery status'],
+    help: ['Help', 'Frequently asked questions about SenseWork'],
     'member-rooms': ['Rooms', 'Find a room with the right noise and temperature before you book it'],
     'member-report': ['Report discomfort', 'Tell the site team what bothers you'],
     profile: ['Profile', 'Your account, preferences and legal documents'],
@@ -76,13 +76,14 @@ export function Shell({ children }: {
     const isAdmin = session.role === 'ADMIN';
     const nav = isAdmin ? adminNav : memberNav;
     const title = titles[page];
-    const currentNav = page === 'room-detail' ? 'rooms' : page === 'member-detail' ? 'member-rooms' : page;
+    // Las pantallas que se abren desde otra mantienen marcada la sección de origen.
+    const currentNav = page === 'room-detail' ? 'rooms' : page === 'member-detail' ? 'member-rooms' : page === 'diagnostics' || page === 'edge-credentials' ? 'devices' : page;
     return <div className="app-layout">
     <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
       <div className="side-top"><Logo /><button className="icon-button mobile-only" onClick={() => setMenuOpen(false)} aria-label={tr("Close menu")}><X /></button></div>
       <nav aria-label={tr('Main navigation')}>{nav.map(item => <button key={item.page} className={`nav-link ${currentNav === item.page ? 'active' : ''}`} onClick={() => { navigate(item.page); setMenuOpen(false); }}>{item.icon}<span>{tr(item.label)}</span></button>)}</nav>
       <div className="side-footer">
-        <button onClick={() => navigate('diagnostics')}><img src={helpIcon} alt=""/>{tr("Help")}</button>
+        <button className={page === 'help' ? 'active' : ''} onClick={() => { navigate('help'); setMenuOpen(false); }}><img src={helpIcon} alt=""/>{tr("Help")}</button>
         <button onClick={() => { navigate('terms'); setMenuOpen(false); }}><img src={termsIcon} alt=""/>{tr("Terms of Service")}</button>
         <button onClick={() => { navigate('privacy'); setMenuOpen(false); }}><img src={privacyIcon} alt=""/>{tr("Privacy Policy")}</button>
       </div>
