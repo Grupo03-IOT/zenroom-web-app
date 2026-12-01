@@ -1,11 +1,11 @@
 import { useId, useState } from 'react'
 import { Select } from '../components/Select';
 import type { FormEvent } from 'react'
-import { Send } from 'lucide-react'
+import { FileSpreadsheet, FileText, Send } from 'lucide-react'
 import { useApp } from '../App'
 import { useLoad } from '../hooks/useLoad'
 import { Card, Empty } from '../components/Ui'
-import { tr, useLanguage } from '../../shared/i18n/i18n'
+import { localeTag, tr, useLanguage } from '../../shared/i18n/i18n'
 import type { Language } from '../../shared/i18n/i18n'
 import { ApiError } from '../../shared/api/http'
 import { dateTime, daysAgoInput, dateInput, dayEndIso, dayStartIso, decimal } from '../../shared/format/dates'
@@ -102,8 +102,9 @@ export function MemberReport() {
 
 // ── Administrador: reportes del local con la lectura del momento (US28) ──
 export function DiscomfortReportsPanel() {
-  const { session, rooms, refreshMs } = useApp()
+  const { session, rooms, refreshMs, selectedSite, notify } = useApp()
   const { language } = useLanguage()
+  const [exporting, setExporting] = useState<'pdf' | 'xlsx' | null>(null)
   const [roomId, setRoomId] = useState('')
   const [category, setCategory] = useState<DiscomfortCategory | ''>('')
   const [from, setFrom] = useState(daysAgoInput(30))
@@ -119,6 +120,18 @@ export function DiscomfortReportsPanel() {
   // Cloud no filtra por local: solo se muestran las salas del local elegido.
   const inSite = (id: string) => rooms.some(room => room.id === id)
   const shownReports = (reports.data ?? []).filter(report => inSite(report.roomId))
+  async function exportReport(format: 'pdf' | 'xlsx') {
+    if (!shownReports.length) { notify(tr('There are no reports to download in this period.')); return }
+    setExporting(format)
+    try {
+      const [{ discomfortReport }, { downloadReport }] = await Promise.all([import('../reports/discomfortReport'), import('../../shared/reports/download')])
+      const filters = [roomId ? rooms.find(room => room.id === roomId)?.displayName : tr('All rooms'), category ? tr(categoryLabel(category)) : tr('All reasons'), onlyDiscrepancies ? tr('Only discrepancies') : ''].filter(Boolean).join(' · ')
+      const report = await discomfortReport({ reports: shownReports, rooms, from, to, siteName: selectedSite?.name ?? '—', timezone: selectedSite?.timezone || 'UTC', filters })
+      await downloadReport(report, format, localeTag())
+    } catch (cause) {
+      notify(cause instanceof Error ? cause.message : tr('Could not generate report'))
+    } finally { setExporting(null) }
+  }
   const shownSummary = (summary.data ?? []).filter(item => inSite(item.roomId) && (!roomId || item.roomId === roomId) && item.total > 0).sort((a, b) => b.total - a.total)
 
   return <div className="discomfort-panel" data-testid="discomfort-panel">
@@ -128,6 +141,11 @@ export function DiscomfortReportsPanel() {
       <label>{tr('From')}<input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)}/></label>
       <label>{tr('To')}<input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)}/></label>
       <label className="checkbox-label"><input type="checkbox" checked={onlyDiscrepancies} onChange={event => setOnlyDiscrepancies(event.target.checked)} data-testid="discomfort-filter-discrepancy"/>{tr('Only discrepancies')}</label>
+      <div className="toolbar-spacer"/>
+      <div className="button-group report-downloads">
+        <button type="button" className="button outline" disabled={exporting !== null} onClick={() => void exportReport('pdf')} data-testid="discomfort-download-pdf"><FileText />{tr(exporting === 'pdf' ? 'Generating…' : 'Download PDF')}</button>
+        <button type="button" className="button outline" disabled={exporting !== null} onClick={() => void exportReport('xlsx')} data-testid="discomfort-download-xlsx"><FileSpreadsheet />{tr(exporting === 'xlsx' ? 'Generating…' : 'Download Excel')}</button>
+      </div>
     </div>
     {invalidRange && <div className="warning-banner" role="alert">{tr('The start date must be before the end date.')}</div>}
 

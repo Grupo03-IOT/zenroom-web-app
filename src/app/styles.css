@@ -220,6 +220,10 @@ tr.selected-row{background:#eef6fb}
 .date-day.is-today::after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:#2e86c1}
 .date-day.is-selected.is-today::after{background:#fff}
 @media(prefers-reduced-motion:reduce){.date-pop{animation:none}}
+/* Botones de descarga de reportes (PDF, Excel y CSV). */
+.button-group.insights-export{padding:0;min-height:0;gap:8px}
+.insights-export .button svg,.report-downloads .button svg{width:17px;height:17px}
+.report-downloads{align-self:flex-end}
 /* Perfil: cabecera con avatar y datos en filas con ícono; enlaces de la cuenta como lista. */
 .profile-card{padding:0;overflow:hidden}
 .profile-card .profile-head{gap:16px;padding:22px 22px 18px;background:linear-gradient(135deg,#e6f3fb 0%,#f4f9fc 100%);border-bottom:1px solid #e1e7eb}
