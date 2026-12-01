@@ -5,6 +5,7 @@ import type { Page } from '../App';
 import { useApp } from '../App';
 import { tr } from '../../shared/i18n/i18n';
 import { LanguageToggle } from './LanguageToggle';
+import { Select } from './Select';
 import logo from '../../shared/assets/logo-isotype.svg';
 import dashboardIcon from '../../shared/assets/icon-dashboard.svg';
 import roomsIcon from '../../shared/assets/icon-meeting-room.svg';
@@ -95,8 +96,8 @@ export function Shell({ children }: {
         <div className="topbar-title">{title ? <><h1>{tr(title[0])}</h1><p>{tr(title[1])}</p></> : null}</div>
         <div className="topbar-actions">
           <LanguageToggle />
-          <label className="site-select refresh-select"><select value={refreshMs} onChange={event => setRefreshMs(Number(event.target.value))} aria-label={tr('Refresh every')}><option value={10000}>{tr('Refresh every')} 10 s</option><option value={30000}>{tr('Refresh every')} 30 s</option><option value={60000}>{tr('Refresh every')} 1 min</option><option value={300000}>{tr('Refresh every')} 5 min</option></select></label>
-          {sites.length > 0 && <label className="site-select"><img src={locationIcon} alt=""/><select value={selectedSite?.id || ''} onChange={event => selectSite(event.target.value)} aria-label={tr("Select site")}>{sites.map(site => <option key={site.id} value={site.id}>{site.name}</option>)}</select></label>}
+          <Select variant="pill" ariaLabel={tr('Refresh every')} value={String(refreshMs)} onChange={value => setRefreshMs(Number(value))} options={[10000, 30000, 60000, 300000].map(ms => ({ value: String(ms), label: `${tr('Refresh every')} ${ms < 60000 ? `${ms / 1000} s` : `${ms / 60000} min`}` }))}/>
+          {sites.length > 0 && <Select variant="pill" ariaLabel={tr("Select site")} icon={<img src={locationIcon} alt=""/>} value={selectedSite?.id || ''} onChange={selectSite} options={sites.map(site => ({ value: site.id, label: site.name }))}/>}
           {isAdmin && <button className={`alert-pill ${openCount ? 'has-open' : 'is-clear'}`} onClick={() => navigate('alerts')} aria-label={alertLabel} title={alertLabel} data-testid="header-open-alerts"><img src={alertPillIcon} alt=""/><span className="alert-pill-text">{tr('Open alerts')}</span><b className="alert-pill-count" aria-live="polite">{openCount ?? '—'}</b></button>}
           <button className="avatar" onClick={() => navigate('profile')} aria-label={tr("Open profile")}>{session.name[0]?.toUpperCase() || 'S'}</button>
         </div>

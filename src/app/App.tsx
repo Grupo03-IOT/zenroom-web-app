@@ -50,6 +50,8 @@ interface AppState {
     setRoomTypes: React.Dispatch<React.SetStateAction<RoomType[]>>;
     setSites: React.Dispatch<React.SetStateAction<Site[]>>;
     signOut: () => void;
+    // El nombre del token cambia en el próximo inicio de sesión; la sesión local se actualiza ya.
+    renameSession: (name: string) => void;
     /** Alertas OPEN de las salas del local elegido; null si Cloud no respondió. */
     openAlerts: Alert[] | null;
     refreshAlerts: () => Promise<void>;
@@ -314,6 +316,14 @@ export default function App() {
             await signUp(email, password, name);
         await login(email, password);
     }
+    const renameSession = useCallback((name: string) => {
+        setSession(current => {
+            if (!current) return current;
+            const next = { ...current, name };
+            sessionStorage.setItem('sensework-session', JSON.stringify(next));
+            return next;
+        });
+    }, []);
     const openPublicPage = (next: LegalKind) => {
         window.history.pushState(null, '', pathForPage(next));
         setPublicPage(next);
@@ -322,7 +332,7 @@ export default function App() {
     const context = useMemo<AppState | null>(() => session ? ({
         session, page, navigate, selectedRoom, openRoom, sites, selectedSite, selectSite: setSelectedSiteId, refreshMs, setRefreshMs,
         rooms, devices, gateways, statusFor, alertFor, roomTypes, loading, error, notice, notify, refresh,
-        setRooms, setRoomTypes, setSites, signOut, openAlerts, refreshAlerts,
+        setRooms, setRoomTypes, setSites, signOut, renameSession, openAlerts, refreshAlerts,
     }) : null, [session, page, selectedRoomId, selectedRoom, sites, selectedSite, rooms, devices, gateways, thresholdsByType, roomTypes, loading, error, notice, refresh, refreshMs, setRefreshMs, allOpenAlerts, refreshAlerts]);
     if (!session && publicPage)
         return <PublicLegalPage kind={publicPage} onOpen={openPublicPage} onBack={() => navigateAuth('login')}/>;

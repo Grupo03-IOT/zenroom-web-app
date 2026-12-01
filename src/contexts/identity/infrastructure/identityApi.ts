@@ -3,7 +3,8 @@ import { sessionFromJwt } from '../domain/session'
 
 interface TokenResource { accessToken: string; tokenType: string; expiresIn: number }
 export interface UserResource { id: string; email: string; displayName: string; active: boolean; roles: string[] }
-export interface EdgeCredential { id: string; code: string; active: boolean; scopes: string[]; apiKey?: string }
+// siteCode: local al que la credencial envía datos; null en credenciales anteriores sin atar.
+export interface EdgeCredential { id: string; code: string; active: boolean; scopes: string[]; apiKey?: string; siteCode?: string | null }
 
 export async function signIn(email: string, password: string) {
   let result: TokenResource
@@ -30,11 +31,17 @@ export function signUpAdmin(email: string, password: string, displayName: string
 // Las credenciales emitidas antes conservan sus permisos: hay que recrearlas para subir alertas.
 export const edgeCredentialScopes = ['readings:write', 'thresholds:read', 'edges:heartbeat', 'alerts:write'] as const
 
-export function createEdgeCredential(token: string, code: string) {
+export function createEdgeCredential(token: string, code: string, siteCode: string) {
   return post<EdgeCredential & { apiKey: string }>(
-    '/api/v1/credentials', { code, scopes: [...edgeCredentialScopes] }, token,
+    '/api/v1/credentials', { code, scopes: [...edgeCredentialScopes], siteCode }, token,
   )
 }
+
+// Perfil de la cuenta que inició sesión.
+export const getMe = (token: string) => request<UserResource>('/api/v1/users/me', {}, token)
+export const updateMe = (token: string, displayName: string) => patch<UserResource>('/api/v1/users/me', { displayName }, token)
+export const changePassword = (token: string, currentPassword: string, newPassword: string) =>
+  post<void>('/api/v1/users/me/password', { currentPassword, newPassword }, token)
 
 export const listUsers = (token: string) => request<UserResource[]>('/api/v1/users', {}, token)
 export const listEdgeCredentials = (token: string) => request<EdgeCredential[]>('/api/v1/credentials', {}, token)

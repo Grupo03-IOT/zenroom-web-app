@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Select } from '../components/Select';
 import { useApp } from '../App'
 import { Card, Empty, StatusBadge } from '../components/Ui'
 import { tr, useLanguage } from '../../shared/i18n/i18n'
@@ -165,7 +166,7 @@ export function Insights() {
 
   return <div className="insights-screen">
     <div className="insights-toolbar">
-      <label>{tr('Room')}<select value={room.id} onChange={event => setRoomId(event.target.value)}>{rooms.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}</select></label>
+      <label>{tr('Room')}<Select value={room.id} onChange={setRoomId} options={rooms.map(item => ({ value: item.id, label: item.displayName }))}/></label>
       <label>{tr('Period')}<input type="month" value={selectedMonth} onChange={event => setMonth(event.target.value)} /></label>
       <button className="button outline insights-export" onClick={handleExport}><img src={downloadIcon} alt="" />{tr('Export CSV')}</button>
     </div>

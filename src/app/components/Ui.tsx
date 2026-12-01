@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { RoomStatus } from '../../contexts/monitoring/domain/models';
+import { ArrowLeft } from 'lucide-react';
 import { tr } from '../../shared/i18n/i18n';
 import okShape from '../../shared/assets/status-shape-ok.svg';
 import warnShape from '../../shared/assets/status-shape-warn.svg';
@@ -34,3 +35,8 @@ export function Empty({ title, detail, action, 'data-testid': testId }: {
 export function Unavailable({ message }: {
     message: string;
 }) { return <div className="inline-note">{tr(message)}</div>; }
+
+/** Vuelve a la pantalla de origen (por ejemplo, de Diagnóstico a Dispositivos). */
+export function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
+    return <button type="button" className="back-button" onClick={onClick}><ArrowLeft aria-hidden="true"/>{tr(label)}</button>;
+}
