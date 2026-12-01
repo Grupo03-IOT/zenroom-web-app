@@ -1,9 +1,9 @@
 import { patch, post, request } from '../../../shared/api/http'
 import type { Device, Gateway, Reading, Room, RoomType, Site } from '../domain/models'
-import { defaultRoomType, defaultRoomTypeData } from '../domain/models'
+import { defaultRoomType, defaultRoomTypeData, normalizeSite } from '../domain/models'
 
 export const monitoringApi = {
-  sites: (token: string) => request<Site[]>('/api/v1/sites', {}, token),
+  sites: async (token: string) => { const sites = await request<Site[]>('/api/v1/sites', {}, token); return Array.isArray(sites) ? sites.map(normalizeSite) : sites },
   rooms: (token: string) => request<Room[]>('/api/v1/rooms', {}, token),
   devices: (token: string) => request<Device[]>('/api/v1/devices', {}, token),
   gateways: (token: string) => request<Gateway[]>('/api/v1/edges', {}, token),

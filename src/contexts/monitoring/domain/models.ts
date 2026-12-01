@@ -1,4 +1,9 @@
 export interface Site { id: string; code: string; name: string; address: string; timezone: string }
+/** Cloud puede traer un local sin nombre o sin dirección: se completan para que la web no falle al ordenarlos o buscarlos. */
+export function normalizeSite(site: Partial<Record<keyof Site, string | null>> & { id: string }): Site {
+  const code = site.code?.trim() || ''
+  return { id: site.id, code, name: site.name?.trim() || code || site.id, address: site.address?.trim() || '', timezone: site.timezone?.trim() || 'UTC' }
+}
 export interface RoomType { id: string; siteId: string; code: string; displayName: string; description: string }
 // Todas las salas son de coworking: usan un único tipo interno ("Meeting room") que define sus umbrales.
 // La web no muestra el tipo; lo asigna sola a cada sala nueva o sin clasificar.

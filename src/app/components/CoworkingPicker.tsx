@@ -56,7 +56,7 @@ export function CoworkingPicker({ token, sites, rooms, selectedSite, onSelect }:
         for (const room of rooms) counts.set(room.siteId, (counts.get(room.siteId) ?? 0) + 1);
         return counts;
     }, [rooms]);
-    const matches = sites.filter(site => siteMatches(site, query)).sort((a, b) => a.name.localeCompare(b.name));
+    const matches = sites.filter(site => siteMatches(site, query)).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
     const mine = matches.filter(site => joined.has(site.id));
     const others = matches.filter(site => !joined.has(site.id));
 
@@ -66,7 +66,7 @@ export function CoworkingPicker({ token, sites, rooms, selectedSite, onSelect }:
     const item = (site: Site) => {
         const count = roomCount.get(site.id) ?? 0;
         const selected = site.id === selectedSite?.id;
-        const details = [site.address.trim(), count === 1 ? tr('1 room') : `${count} ${tr('rooms')}`].filter(Boolean).join(' · ');
+        const details = [(site.address ?? '').trim(), count === 1 ? tr('1 room') : `${count} ${tr('rooms')}`].filter(Boolean).join(' · ');
         return <li key={site.id}>
             <button type="button" className={`coworking-option ${selected ? 'is-selected' : ''}`} onClick={() => choose(site)} aria-current={selected || undefined} data-testid={`coworking-${site.code}`}>
                 <span className={`coworking-badge ${joined.has(site.id) ? 'is-joined' : ''}`}>{joined.has(site.id) ? <Star /> : <MapPin />}</span>
