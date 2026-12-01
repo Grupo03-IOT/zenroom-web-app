@@ -25,9 +25,14 @@ export interface Reading {
   sensors?: SensorMetrics | null;
 }
 export type RoomStatus = 'optimal' | 'moderate' | 'bad' | 'no-data'
+/** Ruido simulado del montaje USB: escala lineal del ADC (0..4095) entre 30 y 99,9 dB, como el ESP32 y el Edge. */
+export function potentiometerDb(adc: number) {
+  return Math.round((30 + (99.9 - 30) * adc / 4095) * 10) / 10
+}
 export function noiseReading(latest: Latest | null | undefined) {
   if (latest?.laeq != null) return { value: latest.laeq, unit: 'dB(A)', label: 'Noise (LAeq)', potentiometer: false }
-  if (latest?.sensors) return { value: latest.sensors.potentiometer, unit: 'ADC', label: 'Noise', potentiometer: true }
+  // Lecturas anteriores a que el Edge convirtiera el potenciómetro: se convierte aquí igual que él.
+  if (latest?.sensors) return { value: potentiometerDb(latest.sensors.potentiometer), unit: 'dB(A)', label: 'Noise (LAeq)', potentiometer: false }
   return { value: null, unit: 'dB(A)', label: 'Noise (LAeq)', potentiometer: false }
 }
 
