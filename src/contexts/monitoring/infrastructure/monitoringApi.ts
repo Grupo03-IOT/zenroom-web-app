@@ -14,6 +14,8 @@ export const monitoringApi = {
   classifyRoom: (token: string, roomId: string, roomTypeId: string) => patch<Room>(`/api/v1/rooms/${roomId}`, { roomTypeId }, token),
   createRoom: (token: string, data: { siteId: string; displayName: string; roomTypeId?: string; capacity?: number }) => post<Room>('/api/v1/rooms', data, token),
   updateRoom: (token: string, roomId: string, data: { roomTypeId?: string; capacity?: number }) => patch<Room>(`/api/v1/rooms/${roomId}`, data, token),
+  // Borrado lógico: la sala desaparece, su historial se conserva y sus dispositivos se borran con ella.
+  deleteRoom: (token: string, roomId: string) => request<void>(`/api/v1/rooms/${roomId}`, { method: 'DELETE' }, token),
   registerDevice: (token: string, data: { code: string; roomId: string }) => post<Device>('/api/v1/devices', data, token),
   reassignDevice: (token: string, deviceId: string, roomId: string, confirmReassign = false) => patch<Device>(`/api/v1/devices/${deviceId}`, confirmReassign ? { roomId, confirmReassign } : { roomId }, token),
   // Un miembro se une a un coworking para aparecer en la lista de su administrador.

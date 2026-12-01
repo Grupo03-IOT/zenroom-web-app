@@ -663,4 +663,9 @@ export const spanish: Record<string, string> = {
   'You left this coworking.': 'Saliste de este coworking.',
   'You joined this coworking. Its administrators can now see you as a member.': 'Te uniste a este coworking. Sus administradores ya pueden verte como miembro.',
   'Members appear here when they press "Join this coworking" in one of your rooms.': 'Los miembros aparecen aquí cuando pulsan "Unirme a este coworking" en una de tus salas.',
+  'Delete room': 'Eliminar sala',
+  'room deleted.': 'sala eliminada.',
+  'Could not delete the room': 'No se pudo eliminar la sala',
+  'The room disappears from the site together with its devices. Its history of readings, alerts and reports is kept, and you can register the devices again in another room with the same code.': 'La sala desaparece del local junto con sus dispositivos. Se conserva su historial de lecturas, alertas y reportes, y puedes registrar los dispositivos otra vez en otra sala con el mismo código.',
+  'If a device keeps sending data with this room code, the room will be created again automatically.': 'Si un dispositivo sigue enviando datos con el código de esta sala, la sala se volverá a crear automáticamente.',
 }
