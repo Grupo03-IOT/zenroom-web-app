@@ -287,3 +287,8 @@ tr.selected-row{background:#eef6fb}
 .screen-error-page{max-width:520px;margin:12vh auto;padding:0 16px}
 .mini-level-tag{margin-bottom:4px}
 .screen-error-detail{display:block;margin:-4px auto 14px;max-width:420px;color:#8a9aa8;font-family:ui-monospace,Consolas,monospace;font-size:11px;word-break:break-word}
+/* Muestra en vivo en el detalle de sala: punto verde que late. */
+.live-badge{display:inline-flex;align-items:center;gap:6px;color:#1e7a3a;font-weight:600}
+.live-badge i{width:8px;height:8px;border-radius:50%;background:#1e7a3a;box-shadow:0 0 0 0 #1e7a3a66;animation:live-pulse 1.6s ease-out infinite}
+@keyframes live-pulse{0%{box-shadow:0 0 0 0 #1e7a3a66}70%{box-shadow:0 0 0 7px #1e7a3a00}100%{box-shadow:0 0 0 0 #1e7a3a00}}
+@media(prefers-reduced-motion:reduce){.live-badge i{animation:none}}

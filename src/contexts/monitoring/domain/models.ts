@@ -6,6 +6,8 @@ export function normalizeSite(site: Partial<Record<keyof Site, string | null>> &
 }
 /** La sala que ocupa un miembro: una a la vez, y con ella pertenece a su coworking. */
 export interface RoomMembership { userId: string; roomId: string; siteId: string; joinedAt: string }
+/** Última muestra en vivo de la sala (cada pocos segundos); ageSeconds la mide el cloud. */
+export interface LiveSample { roomId: string; sampledAt: string; receivedAt: string; ageSeconds: number; laeq: number | null; tempC: number | null; rhPct: number | null; movement: boolean | null; distanceCm: number | null }
 export interface RoomType { id: string; siteId: string; code: string; displayName: string; description: string }
 // Todas las salas son de coworking: usan un único tipo interno ("Meeting room") que define sus umbrales.
 // La web no muestra el tipo; lo asigna sola a cada sala nueva o sin clasificar.

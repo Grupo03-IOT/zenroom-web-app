@@ -757,4 +757,7 @@ export const spanish: Record<string, string> = {
   'Your room': 'Tu sala',
   'Room unavailable': 'Sala no disponible',
   'Members appear here when they press "Join this room" in one of your rooms. A member occupies one room at a time.': 'Los miembros aparecen aquí cuando pulsan "Unirme a esta sala" en una de tus salas. Cada miembro ocupa una sala a la vez.',
+  'Live': 'En vivo',
+  'just now': 'ahora',
+  'ago': 'hace',
 }
